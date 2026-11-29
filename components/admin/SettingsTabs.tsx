@@ -204,17 +204,19 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
           >
             <Input maxLength={40} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
+          {/* 提交按钮在表单外，隐藏一个原生提交按钮保住回车提交 */}
+          <Button htmlType="submit" style={{ display: 'none' }} />
+        </Form>
+        <div className="panel-actions">
+          <Button type="primary" onClick={() => usernameForm.submit()}>
             保存用户名
           </Button>
-        </Form>
+        </div>
       </div>
 
       <div className="admin-panel">
         <div className="panel-title">修改密码</div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          修改后当前会话立即失效。
-        </p>
+        <p className="settings-hint">修改后当前会话立即失效。</p>
         <Form<PasswordValues> form={passwordForm} layout="vertical" onFinish={savePassword}>
           <Form.Item
             name="currentPassword"
@@ -237,10 +239,14 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
           >
             <Input.Password />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
+          {/* 提交按钮在表单外，隐藏一个原生提交按钮保住回车提交 */}
+          <Button htmlType="submit" style={{ display: 'none' }} />
+        </Form>
+        <div className="panel-actions">
+          <Button type="primary" onClick={() => passwordForm.submit()}>
             更新密码
           </Button>
-        </Form>
+        </div>
       </div>
     </div>
   )
@@ -248,28 +254,30 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
   const storageTab = (
     <div className="settings-grid">
       <div className="admin-panel">
-        <div className="panel-title">存储类型</div>
-        <Radio.Group
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as MediaType)
-            setCredentials({})
-            setCleared([])
-          }}
-        >
-          <div className="check-list">
-            {MEDIA_TYPES.map((item) => (
-              <Radio key={item} value={item}>
-                {MEDIA_TYPE_LABEL[item]}
-              </Radio>
-            ))}
-          </div>
-        </Radio.Group>
+        <div className="panel-title">存储与上传</div>
 
-        <div className="panel-title" style={{ marginTop: 24 }}>
-          上传限制
+        <div className="settings-section">
+          <div className="settings-section-title">存储类型</div>
+          <Radio.Group
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value as MediaType)
+              setCredentials({})
+              setCleared([])
+            }}
+          >
+            <div className="check-list">
+              {MEDIA_TYPES.map((item) => (
+                <Radio key={item} value={item}>
+                  {MEDIA_TYPE_LABEL[item]}
+                </Radio>
+              ))}
+            </div>
+          </Radio.Group>
         </div>
-        <div className="row">
+
+        <div className="settings-section">
+          <div className="settings-section-title">上传限制</div>
           <InputNumber
             min={0.1}
             max={4}
@@ -277,22 +285,23 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
             value={maxMB}
             onChange={(value) => setMaxMB(typeof value === 'number' ? value : 4)}
             suffix="MB"
+            style={{ width: 140 }}
           />
-          <span className="muted">平台请求体上限约 4 MB，Base64 类型另有 512 KB 限制。</span>
+          <p className="settings-hint">平台请求体上限约 4 MB，Base64 类型另有 512 KB 限制。</p>
         </div>
 
-        <div className="panel-title" style={{ marginTop: 24 }}>
-          允许的格式
+        <div className="settings-section">
+          <div className="settings-section-title">允许的格式</div>
+          <Select
+            mode="tags"
+            style={{ width: '100%' }}
+            value={formats}
+            onChange={setFormats}
+            placeholder="例如 png、jpg、pdf"
+          />
         </div>
-        <Select
-          mode="tags"
-          style={{ width: '100%' }}
-          value={formats}
-          onChange={setFormats}
-          placeholder="例如 png、jpg、pdf"
-        />
 
-        <div className="row" style={{ marginTop: 24 }}>
+        <div className="panel-actions">
           <Button type="primary" loading={savingStorage} onClick={saveStorage}>
             保存存储配置
           </Button>
@@ -305,9 +314,7 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
       <div className="admin-panel">
         <div className="panel-title">{MEDIA_TYPE_LABEL[type]} 凭证</div>
         {STORAGE_TYPE_FIELDS[type].length === 0 ? (
-          <p className="muted" style={{ marginTop: 0 }}>
-            该类型无需额外凭证。
-          </p>
+          <p className="settings-hint">该类型无需额外凭证。</p>
         ) : (
           STORAGE_TYPE_FIELDS[type].map((key) => {
             const state = data.media.credentials[key]
@@ -352,36 +359,45 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
             )
           })
         )}
-        <p className="muted">密钥保存后只回显掩码，留空表示不修改。</p>
+        <p className="settings-hint">密钥保存后只回显掩码，留空表示不修改。</p>
       </div>
 
       <div className="admin-panel" style={{ gridColumn: '1 / -1' }}>
         <div className="panel-title">外部图片反代</div>
-        <div className="row" style={{ marginBottom: 16 }}>
+
+        <div className="row">
           <Switch checked={proxyEnabled} onChange={setProxyEnabled} />
-          <span>{proxyEnabled ? '已启用' : '未启用'}</span>
-          <span className="muted">仅对「外部链接（URL）」媒体生效</span>
+          <span className="switch-status">{proxyEnabled ? '已启用' : '未启用'}</span>
+          <span className="settings-hint">仅对「外部链接（URL）」媒体生效</span>
         </div>
-        <Form.Item label="反代地址">
-          <Input
-            value={proxyBaseUrl}
-            placeholder="https://cacher.example.workers.dev"
-            onChange={(event) => setProxyBaseUrl(event.target.value)}
-          />
-        </Form.Item>
-        <Form.Item label="路径前缀">
-          <Input
-            value={proxyPathPrefix}
-            placeholder="/cache/"
-            onChange={(event) => setProxyPathPrefix(event.target.value)}
-          />
-        </Form.Item>
-        <p className="muted" style={{ marginTop: 0 }}>
-          开启后，无防盗链校验的外链图片会 302 到反代，由 Cloudflare 边缘缓存，原文件不转存；缓存时长由 Worker 的 CACHE_TTL 控制。
+
+        <div className="settings-section-row">
+          <Form.Item label="反代地址">
+            <Input
+              value={proxyBaseUrl}
+              placeholder="https://cacher.example.workers.dev"
+              onChange={(event) => setProxyBaseUrl(event.target.value)}
+            />
+          </Form.Item>
+          <Form.Item label="路径前缀">
+            <Input
+              value={proxyPathPrefix}
+              placeholder="/cache/"
+              onChange={(event) => setProxyPathPrefix(event.target.value)}
+            />
+          </Form.Item>
+        </div>
+
+        <p className="settings-hint">
+          开启后，无防盗链校验的外链图片会 302 到反代，由 Cloudflare
+          边缘缓存，原文件不转存；缓存时长由 Worker 的 CACHE_TTL 控制。
         </p>
-        <Button type="primary" loading={savingProxy} onClick={saveProxy}>
-          保存反代配置
-        </Button>
+
+        <div className="panel-actions">
+          <Button type="primary" loading={savingProxy} onClick={saveProxy}>
+            保存反代配置
+          </Button>
+        </div>
       </div>
     </div>
   )
@@ -390,6 +406,7 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
     <div className="admin-page">
       <PageHeader title="设置" description="账号、媒体存储与自动导入配置，均只对本站生效。" />
       <Tabs
+        className="settings-tabs"
         items={[
           { key: 'account', label: '账号', children: accountTab },
           { key: 'storage', label: '媒体存储', children: storageTab },

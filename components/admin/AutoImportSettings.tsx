@@ -69,50 +69,55 @@ export function AutoImportSettings({ autoImport, onSaved }: AutoImportSettingsPr
     <div className="settings-grid">
       <div className="admin-panel">
         <div className="panel-title">定时导入</div>
-        <div className="row" style={{ marginBottom: 16 }}>
-          <Switch checked={enabled} onChange={setEnabled} />
-          <span className="muted">
+
+        <div className="settings-section">
+          <div className="row">
+            <Switch checked={enabled} onChange={setEnabled} />
+            <span className="switch-status">{enabled ? '已启用' : '已停用'}</span>
+          </div>
+          <p className="settings-hint">
             开启后由 Vercel Cron 每天 01:00 UTC（北京时间 09:00）前后触发。
-          </span>
+          </p>
         </div>
 
-        <div className="panel-title">导入来源</div>
-        <Select
-          mode="multiple"
-          style={{ width: '100%' }}
-          value={adapters}
-          onChange={setAdapters}
-          options={options}
-          placeholder="选择一个或多个远程来源"
-        />
-
-        <div className="panel-title" style={{ marginTop: 24 }}>
-          每次最多处理
+        <div className="settings-section">
+          <div className="settings-section-title">导入来源</div>
+          <Select
+            mode="multiple"
+            style={{ width: '100%' }}
+            value={adapters}
+            onChange={setAdapters}
+            options={options}
+            placeholder="选择一个或多个远程来源"
+          />
         </div>
-        <div className="row">
+
+        <div className="settings-section">
+          <div className="settings-section-title">每次最多处理</div>
           <InputNumber
             min={1}
             max={AUTO_IMPORT_MAX_LIMIT}
             value={limit}
             onChange={(value) => setLimit(typeof value === 'number' ? value : 1)}
             suffix="条"
+            style={{ width: 140 }}
           />
-          <span className="muted">未处理的部分留给后续运行，首次补齐历史请用导入脚本。</span>
+          <p className="settings-hint">未处理的部分留给后续运行，首次补齐历史请用导入脚本。</p>
         </div>
 
-        <div className="panel-title" style={{ marginTop: 24 }}>
-          重复数据
+        <div className="settings-section">
+          <div className="settings-section-title">重复数据</div>
+          <Segmented
+            value={duplicate}
+            onChange={(value) => setDuplicate(value as 'skip' | 'overwrite')}
+            options={[
+              { label: '跳过已存在', value: 'skip' },
+              { label: '覆盖已存在', value: 'overwrite' },
+            ]}
+          />
         </div>
-        <Segmented
-          value={duplicate}
-          onChange={(value) => setDuplicate(value as 'skip' | 'overwrite')}
-          options={[
-            { label: '跳过已存在', value: 'skip' },
-            { label: '覆盖已存在', value: 'overwrite' },
-          ]}
-        />
 
-        <div className="row" style={{ marginTop: 24 }}>
+        <div className="panel-actions">
           <Button type="primary" loading={saving} onClick={save}>
             保存自动导入配置
           </Button>
@@ -121,15 +126,10 @@ export function AutoImportSettings({ autoImport, onSaved }: AutoImportSettingsPr
 
       <div className="admin-panel">
         <div className="panel-title">立即运行</div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          使用已保存的配置手动执行一次，不受上方开关影响。
-        </p>
-        <Button loading={running} onClick={run}>
-          立即运行
-        </Button>
+        <p className="settings-hint">使用已保存的配置手动执行一次，不受上方开关影响。</p>
 
         {report?.adapters.length ? (
-          <div className="stack" style={{ marginTop: 16 }}>
+          <div className="stack">
             {report.adapters.map((item) => (
               <Alert
                 key={item.adapter}
@@ -145,6 +145,12 @@ export function AutoImportSettings({ autoImport, onSaved }: AutoImportSettingsPr
             ))}
           </div>
         ) : null}
+
+        <div className="panel-actions">
+          <Button loading={running} onClick={run}>
+            立即运行
+          </Button>
+        </div>
       </div>
     </div>
   )

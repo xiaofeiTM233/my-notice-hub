@@ -86,10 +86,12 @@ export function ImportWizard() {
     <div className="admin-page">
       <PageHeader title="批量导入" description="从外部数据源解析并写入文章，流程分三步。" />
 
-      <Steps
-        current={step}
-        items={[{ title: '选择数据源' }, { title: '校验预览' }, { title: '执行结果' }]}
-      />
+      <div className="admin-panel import-steps">
+        <Steps
+          current={step}
+          items={[{ title: '选择数据源' }, { title: '校验预览' }, { title: '执行结果' }]}
+        />
+      </div>
 
       {loading ? null : (adapters ?? []).length === 0 ? (
         <EmptyState
@@ -105,17 +107,23 @@ export function ImportWizard() {
         <>
           {step === 0 ? (
             <div className="admin-panel stack">
-              <Select
-                placeholder="选择适配器"
-                value={adapterId}
-                onChange={setAdapterId}
-                options={(adapters ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.remote
-                    ? item.label
-                    : `${item.label}（${item.accepts.join(' / ')}）`,
-                }))}
-              />
+              <div className="settings-section">
+                <div className="settings-section-title">导入适配器</div>
+                <Select
+                  placeholder="选择适配器"
+                  value={adapterId}
+                  onChange={setAdapterId}
+                  options={(adapters ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.remote
+                      ? item.label
+                      : `${item.label}（${item.accepts.join(' / ')}）`,
+                  }))}
+                />
+                {selected && !selected.remote && selected.description ? (
+                  <p className="settings-hint">{selected.description}</p>
+                ) : null}
+              </div>
               {selected?.remote ? (
                 <Alert
                   type="info"
@@ -139,7 +147,7 @@ export function ImportWizard() {
                   <p className="ant-upload-hint">解析结果会先进入预览，不会直接写入数据库。</p>
                 </Upload.Dragger>
               )}
-              <div className="row">
+              <div className="panel-actions">
                 <Button type="primary" loading={busy} onClick={parse}>
                   解析并预览
                 </Button>
@@ -149,72 +157,85 @@ export function ImportWizard() {
 
           {step === 1 && preview ? (
             <div className="stack">
-              <div className="row">
-                <span>共 {preview.total} 行</span>
-                <span className="muted">有效 {preview.validCount}</span>
-                <span className="muted">无效 {preview.invalidCount}</span>
+              <div className="stat-chips">
+                <span className="stat-chip">
+                  共 <span className="stat-value">{preview.total}</span> 行
+                </span>
+                <span className="stat-chip is-success">
+                  有效 <span className="stat-value">{preview.validCount}</span> 条
+                </span>
+                <span className="stat-chip is-danger">
+                  无效 <span className="stat-value">{preview.invalidCount}</span> 条
+                </span>
               </div>
 
-              {preview.invalidCount > 0 ? (
-                <Table<ImportInvalidDto>
-                  size="small"
-                  rowKey={(record) => `${record.index}-${record.path}`}
-                  columns={INVALID_COLUMNS}
-                  dataSource={preview.invalid}
-                  pagination={{ pageSize: 10, showSizeChanger: false }}
-                />
-              ) : (
-                <Alert type="success" showIcon title="所有数据都通过了校验" />
-              )}
+              <div className="admin-panel stack">
+                <div className="panel-title">校验结果</div>
+                {preview.invalidCount > 0 ? (
+                  <Table<ImportInvalidDto>
+                    size="small"
+                    rowKey={(record) => `${record.index}-${record.path}`}
+                    columns={INVALID_COLUMNS}
+                    dataSource={preview.invalid}
+                    pagination={{ pageSize: 10, showSizeChanger: false }}
+                  />
+                ) : (
+                  <Alert type="success" showIcon title="所有数据都通过了校验" />
+                )}
+              </div>
 
               <div className="admin-panel stack">
                 <div className="panel-title">导入选项</div>
-                <Input
-                  placeholder="统一覆盖频道（留空则使用数据里的频道）"
-                  value={channel}
-                  onChange={(event) => setChannel(event.target.value)}
-                />
-                <Segmented
-                  value={duplicate}
-                  onChange={(value) => setDuplicate(value as 'skip' | 'overwrite')}
-                  options={[
-                    { value: 'skip', label: '重复：跳过' },
-                    { value: 'overwrite', label: '重复：覆盖' },
-                  ]}
-                />
-                <div className="muted">
-                  带来源标识的文章按来源去重，其余按同标题同时间判重。
+                <div className="settings-section">
+                  <div className="settings-section-title">统一频道</div>
+                  <Input
+                    placeholder="统一覆盖频道"
+                    value={channel}
+                    onChange={(event) => setChannel(event.target.value)}
+                  />
+                  <p className="settings-hint">留空则使用数据里的频道。</p>
+                </div>
+                <div className="settings-section">
+                  <div className="settings-section-title">重复数据</div>
+                  <Segmented
+                    value={duplicate}
+                    onChange={(value) => setDuplicate(value as 'skip' | 'overwrite')}
+                    options={[
+                      { value: 'skip', label: '跳过已存在' },
+                      { value: 'overwrite', label: '覆盖已存在' },
+                    ]}
+                  />
+                  <p className="settings-hint">带来源标识的文章按来源去重，其余按同标题同时间判重。</p>
+                </div>
+                <div className="panel-actions">
+                  <Button onClick={() => setStep(0)}>上一步</Button>
+                  <Button
+                    type="primary"
+                    loading={busy}
+                    disabled={preview.validCount === 0}
+                    onClick={commit}
+                  >
+                    确认导入 {preview.validCount} 条
+                  </Button>
                 </div>
               </div>
 
-              <details>
+              <details className="import-details">
                 <summary>查看前 {preview.sample.length} 条解析结果</summary>
                 <pre className="json-preview mono">{JSON.stringify(preview.sample, null, 2)}</pre>
               </details>
-
-              <div className="row">
-                <Button onClick={() => setStep(0)}>上一步</Button>
-                <Button
-                  type="primary"
-                  loading={busy}
-                  disabled={preview.validCount === 0}
-                  onClick={commit}
-                >
-                  确认导入 {preview.validCount} 条
-                </Button>
-              </div>
             </div>
           ) : null}
 
           {step === 2 && report ? (
-            <div className="stack">
+            <div className="admin-panel stack">
               <Alert
                 type={report.failed > 0 ? 'warning' : 'success'}
                 showIcon
                 title="导入完成"
                 description={`写入 ${report.inserted} 条，跳过 ${report.skipped} 条，失败 ${report.failed} 条。`}
               />
-              <div className="row">
+              <div className="panel-actions">
                 <Link href="/admin/notices">
                   <Button type="primary">查看文章列表</Button>
                 </Link>
