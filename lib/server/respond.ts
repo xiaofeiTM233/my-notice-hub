@@ -11,6 +11,11 @@ export interface ApiMeta {
   tookMs: number
 }
 
+export interface ApiOptions {
+  // 仅成功响应生效，错误响应不能被边缘缓存。
+  cacheControl?: string
+}
+
 export interface ApiEnvelope<T> {
   ok: boolean
   data?: T
@@ -43,6 +48,7 @@ function toApiError(error: unknown): ApiError {
 
 export function withApi<A extends unknown[]>(
   handler: (request: NextRequest, ...args: A) => Promise<unknown>,
+  options?: ApiOptions,
 ): (request: NextRequest, ...args: A) => Promise<Response> {
   return async (request: NextRequest, ...args: A): Promise<Response> => {
     const requestId = randomUUID()
@@ -55,9 +61,12 @@ export function withApi<A extends unknown[]>(
         result.headers.set('x-request-id', requestId)
         return result
       }
+      const headers: Record<string, string> = { 'x-request-id': requestId }
+      if (options?.cacheControl) headers['Cache-Control'] = options.cacheControl
+
       return NextResponse.json(
         { ok: true, data: result ?? null, meta: meta() },
-        { headers: { 'x-request-id': requestId } },
+        { headers },
       )
     } catch (error) {
       // Next 的预渲染中断等内部控制流必须放行，否则会把动态路由固化成 500。

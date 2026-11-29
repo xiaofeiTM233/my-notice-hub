@@ -2,6 +2,7 @@
 'use client'
 import Image from 'next/image'
 import { useState } from 'react'
+import { useSiteConfig } from '@/components/providers/SiteConfigProvider'
 
 interface MediaImageProps {
   mediaId?: string | null
@@ -23,6 +24,8 @@ export function MediaImage({
   sizes,
 }: MediaImageProps) {
   const [failed, setFailed] = useState(false)
+  const { imageMode } = useSiteConfig()
+  const useCacher = imageMode === 'cacher'
 
   if (!mediaId || failed) {
     return (
@@ -32,8 +35,8 @@ export function MediaImage({
     )
   }
 
-  // raw=1 让路由跳过外链 302，next/image 优化器才能拿到字节并转成 WebP。
-  const src = `/api/media/${mediaId}?raw=1`
+  // 两种图片链路互斥：next 模式给优化器 raw=1，cacher 模式直连媒体路由并跟随 302。
+  const src = useCacher ? `/api/media/${mediaId}` : `/api/media/${mediaId}?raw=1`
 
   if (fill) {
     return (
@@ -44,6 +47,7 @@ export function MediaImage({
         sizes={sizes ?? '(max-width: 768px) 100vw, 420px'}
         className={className}
         quality={75}
+        unoptimized={useCacher}
         onError={() => setFailed(true)}
       />
     )
@@ -57,6 +61,7 @@ export function MediaImage({
       height={height ?? 100}
       className={className}
       quality={75}
+      unoptimized={useCacher}
       onError={() => setFailed(true)}
     />
   )

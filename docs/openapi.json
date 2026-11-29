@@ -51,6 +51,10 @@
     {
       "name": "MCP",
       "description": "Model Context Protocol 端点，供 AI 客户端读写站点数据"
+    },
+    {
+      "name": "站点",
+      "description": "站点级公开配置"
     }
   ],
   "components": {
@@ -1679,6 +1683,22 @@
             "items": {
               "$ref": "#/components/schemas/ImportRunAdapterReport"
             }
+          }
+        }
+      },
+      "SiteConfig": {
+        "type": "object",
+        "required": [
+          "imageMode"
+        ],
+        "properties": {
+          "imageMode": {
+            "type": "string",
+            "enum": [
+              "next",
+              "cacher"
+            ],
+            "description": "图片链路：next 使用 Vercel next/image 优化，cacher 使用 Cloudflare Worker 反代；两者互斥"
           }
         }
       }
@@ -4245,6 +4265,67 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/site-config": {
+      "get": {
+        "tags": [
+          "站点"
+        ],
+        "summary": "读取站点图片模式",
+        "description": "公开接口。根据后台反代开关返回当前图片链路，前端据此在 next/image 优化与 Cloudflare Worker 反代之间二选一。响应允许边缘缓存 60 秒。",
+        "operationId": "getSiteConfig",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "Cache-Control": {
+                "description": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SiteConfig"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ApiMeta"
+                    }
+                  }
+                },
+                "example": {
+                  "ok": true,
+                  "data": {
+                    "imageMode": "next"
+                  },
+                  "meta": {
+                    "requestId": "...",
+                    "tookMs": 3
+                  }
+                }
+              }
+            }
           }
         }
       }

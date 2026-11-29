@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { AutoImportSettings } from '@/components/admin/AutoImportSettings'
+import { useSiteConfig } from '@/components/providers/SiteConfigProvider'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { apiFetch } from '@/lib/client/api'
 import {
@@ -64,6 +65,7 @@ export function SettingsTabs() {
 
 function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => void }) {
   const { message } = App.useApp()
+  const { refresh: refreshSiteConfig } = useSiteConfig()
   const [usernameForm] = Form.useForm<{ username: string }>()
   const [passwordForm] = Form.useForm<PasswordValues>()
 
@@ -165,6 +167,7 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
       })
       message.success('反代配置已保存')
       refresh()
+      refreshSiteConfig()
     } catch (saveError) {
       message.error(saveError instanceof Error ? saveError.message : '保存失败')
     } finally {
@@ -389,8 +392,8 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
         </div>
 
         <p className="settings-hint">
-          开启后，无防盗链校验的外链图片会 302 到反代，由 Cloudflare
-          边缘缓存，原文件不转存；缓存时长由 Worker 的 CACHE_TTL 控制。
+          开启后图片改走 Cloudflare 反代并关闭 Vercel 图片优化，两者不会同时生效；无防盗链校验的外链图片会
+          302 到 Worker，缓存时长由 CACHE_TTL 控制。
         </p>
 
         <div className="panel-actions">

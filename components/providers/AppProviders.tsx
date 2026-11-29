@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import type { ReactNode } from 'react'
 import { SessionProvider } from 'next-auth/react'
+import { SiteConfigProvider } from '@/components/providers/SiteConfigProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { useThemeMode } from '@/hooks/useThemeMode'
 import { buildAntdTheme } from '@/lib/client/theme'
@@ -34,9 +35,11 @@ export function AppProviders({ initialTheme, children }: AppProvidersProps) {
   return (
     <AntdRegistry>
       <ThemeProvider initialTheme={initialTheme}>
-        <AntdShell>
-          <SessionProvider>{children}</SessionProvider>
-        </AntdShell>
+        <SiteConfigProvider>
+          <AntdShell>
+            <SessionProvider>{children}</SessionProvider>
+          </AntdShell>
+        </SiteConfigProvider>
       </ThemeProvider>
     </AntdRegistry>
   )

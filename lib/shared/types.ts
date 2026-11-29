@@ -94,6 +94,12 @@ export interface SettingDto {
   autoImport: AutoImportSettingDto
 }
 
+export type SiteImageMode = 'next' | 'cacher'
+
+export interface SiteConfigDto {
+  imageMode: SiteImageMode
+}
+
 export interface ImportAdapterInfo {
   id: string
   label: string

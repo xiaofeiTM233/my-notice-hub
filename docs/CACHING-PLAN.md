@@ -1,6 +1,6 @@
 # 缓存优化方案
 
-> 状态：第一阶段（外部图片反代）与第二阶段（next/image WebP）已实现；其余阶段待实施。
+> 状态：第一阶段（外部图片反代）与第二阶段（next/image WebP，二者互斥）已实现；其余阶段待实施。
 
 ## 0. 结论
 
@@ -67,9 +67,11 @@ https://cacher.example.workers.dev/cache/https://upstream.example/cover.webp
 - Worker 默认 `CACHE_TTL` 为 10 年；上游图片如果原地换图，反代可能长期返回旧图。需要按图片来源选择合适的 TTL，或清理 Cloudflare 缓存。
 - 302 的 `Location` 会暴露原始外链地址；这些媒体本来就是公开图片，不涉及鉴权信息。
 
-## 3. 第二阶段：next/image 与 WebP
+## 3. 第二阶段：next/image 与 WebP（与反代互斥）
 
-封面、列表缩略图和头像统一用 `next/image` 输出 WebP，配置在 `next.config.ts`：
+两种图片链路同一时间只启用一种，由反代开关决定：关闭时走 Vercel `next/image` 优化，开启时走 Cloudflare Worker。前端通过公开接口 `GET /api/site-config` 读取当前的 `imageMode`，保存反代设置后立即刷新。
+
+`next/image` 模式配置在 `next.config.ts`：
 
 - `formats: ['image/webp']`：浏览器支持时优先返回 WebP，不支持时回退原格式。
 - `qualities: [75]`：固定质量档位，避免 Next 16 的未配置告警。
@@ -79,9 +81,14 @@ https://cacher.example.workers.dev/cache/https://upstream.example/cover.webp
 
 媒体统一经 `/api/media/{id}` 暴露，对 `next/image` 属于本地路径，因此不需要 `remotePatterns`。只有将来直接暴露原始外链或 Worker URL 时，才需要为对应 hostname 增加 `remotePatterns`。
 
-`MediaImage` 的 `src` 追加 `?raw=1`：图片优化器只接受 2xx 响应，`raw=1` 让媒体路由跳过 302，直接读取字节（启用反代时仍优先从 Worker 读取）。普通 `<img>`、附件下载和正文里的媒体链接不带 `raw=1`，继续走 302 或原代理。
+`MediaImage` 按 `imageMode` 二选一：
 
-本地生产构建实测：首页 9 张封面从约 1.08 MB 降到约 136 KB，单张约 11–19 KB，输出 `Content-Type: image/webp`；首次优化 MISS，之后命中 Next 图片缓存。Vercel 上还需确认套餐的图片优化配额与计费。
+- `next`：`src` 追加 `?raw=1`，让媒体路由跳过 302，优化器只接受 2xx 响应；浏览器拿到 WebP。
+- `cacher`：使用 `unoptimized`，`src` 为 `/api/media/{id}`，浏览器跟随 302 到 Worker；不经过 Vercel 图片优化。
+
+普通 `<img>`、附件下载和正文里的媒体链接不受 `imageMode` 影响，仍按反代开关走 302 或原代理。
+
+本地生产构建实测：`next` 模式下首页 9 张封面从约 1.08 MB 降到约 136 KB，单张约 11–19 KB，输出 `Content-Type: image/webp`；首次优化 MISS，之后命中 Next 图片缓存。`cacher` 模式不做 WebP 转换，首屏仍接近原图体积，这是两者的主要取舍。Vercel 上还需确认套餐的图片优化配额与计费。
 
 ## 4. 第三阶段：公开 API 缓存
 
