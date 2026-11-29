@@ -4,8 +4,9 @@ import dbConnect from '@/lib/db'
 import { withApi } from '@/lib/server/respond'
 import { requireObjectId } from '@/lib/server/params'
 import { notFound } from '@/lib/server/errors'
-import { readMedia } from '@/lib/media'
+import { getMediaProxyConfig, readMedia } from '@/lib/media'
 import { Media, type IMedia } from '@/lib/server/models/media'
+import { buildMediaProxyUrl } from '@/lib/shared/media-proxy'
 
 function buildHeaders(
   media: IMedia,
@@ -38,11 +39,35 @@ async function loadMedia(mediaId: string) {
   return media
 }
 
+// 反代不转发 referer，带防盗链校验的图床仍由原代理读取，避免 403。
+async function buildProxyRedirect(
+  media: IMedia,
+  download: boolean,
+): Promise<Response | null> {
+  if (download || media.type !== 'url' || media.referer) return null
+
+  const proxyUrl = buildMediaProxyUrl(await getMediaProxyConfig(), media.src)
+  if (!proxyUrl) return null
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: proxyUrl,
+      'Cache-Control': 'public, max-age=300, s-maxage=600',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
+
 export const GET = withApi(
   async (request: NextRequest, context: RouteContext<'/api/media/[id]'>) => {
     const { id } = await context.params
     const mediaId = requireObjectId(id)
     const media = await loadMedia(mediaId)
+    const download = request.nextUrl.searchParams.get('download') === '1'
+    const redirect = await buildProxyRedirect(media, download)
+    if (redirect) return redirect
+
     const etag = `"m-${mediaId}"`
 
     if (request.headers.get('if-none-match') === etag) {
@@ -52,7 +77,6 @@ export const GET = withApi(
     }
 
     const { buffer, mime } = await readMedia(media)
-    const download = request.nextUrl.searchParams.get('download') === '1'
 
     return new Response(new Uint8Array(buffer), {
       status: 200,
@@ -66,8 +90,11 @@ export const HEAD = withApi(
     const { id } = await context.params
     const mediaId = requireObjectId(id)
     const media = await loadMedia(mediaId)
-    const { buffer, mime } = await readMedia(media)
     const download = request.nextUrl.searchParams.get('download') === '1'
+    const redirect = await buildProxyRedirect(media, download)
+    if (redirect) return redirect
+
+    const { buffer, mime } = await readMedia(media)
 
     return new Response(null, {
       status: 200,

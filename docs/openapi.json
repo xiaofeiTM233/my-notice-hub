@@ -1145,7 +1145,8 @@
               "type",
               "maxUploadSize",
               "allowedFormats",
-              "credentials"
+              "credentials",
+              "proxy"
             ],
             "properties": {
               "type": {
@@ -1167,6 +1168,29 @@
                 "description": "各存储凭据的配置状态，键为凭据名",
                 "additionalProperties": {
                   "$ref": "#/components/schemas/StorageFieldState"
+                }
+              },
+              "proxy": {
+                "type": "object",
+                "description": "外部图片反代配置。只对无 referer 的 url 类型媒体生效",
+                "required": [
+                  "enabled",
+                  "baseUrl",
+                  "pathPrefix"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "是否启用"
+                  },
+                  "baseUrl": {
+                    "type": "string",
+                    "description": "Cloudflare Worker 地址，例如 https://cacher.example.workers.dev"
+                  },
+                  "pathPrefix": {
+                    "type": "string",
+                    "description": "反代路径前缀，默认 /cache/"
+                  }
                 }
               }
             }
@@ -1222,6 +1246,26 @@
                     "string",
                     "null"
                   ]
+                }
+              },
+              "proxy": {
+                "type": "object",
+                "description": "外部图片反代配置，未出现的字段保持不变",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "是否启用"
+                  },
+                  "baseUrl": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Cloudflare Worker 地址"
+                  },
+                  "pathPrefix": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "反代路径前缀，默认 /cache/"
+                  }
                 }
               }
             }
@@ -2043,7 +2087,7 @@
           "媒体"
         ],
         "summary": "读取媒体字节流",
-        "description": "公开接口，返回原始字节而非 JSON envelope。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。",
+        "description": "公开接口，返回原始字节而非 JSON envelope。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。配置外部图片反代后，无 `referer` 的 `url` 类型内联请求返回 302 到反代地址。",
         "operationId": "getMediaFile",
         "security": [],
         "parameters": [
@@ -2113,6 +2157,23 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "启用外部图片反代后，无 referer 的 url 类型内联请求跳转到 Cloudflare Worker",
+            "headers": {
+              "Location": {
+                "description": "反代地址：baseUrl + pathPrefix + 原始地址",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "public, max-age=300, s-maxage=600",
+                "schema": {
+                  "type": "string"
                 }
               }
             }

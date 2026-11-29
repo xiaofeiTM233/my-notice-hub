@@ -85,6 +85,11 @@ export interface SettingDto {
     maxUploadSize: number
     allowedFormats: string[]
     credentials: Record<string, StorageFieldState>
+    proxy: {
+      enabled: boolean
+      baseUrl: string
+      pathPrefix: string
+    }
   }
   autoImport: AutoImportSettingDto
 }

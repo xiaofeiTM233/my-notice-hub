@@ -7,8 +7,9 @@ import { BASE64_MAX_BYTES, type MediaType } from '@/lib/shared/constants'
 import dbConnect from '@/lib/db'
 import { Media, type IMedia } from '@/lib/server/models/media'
 import type { SettingMedia } from '@/lib/server/models/setting'
-import { getSetting } from '@/lib/server/setting-store'
+import { getSetting, getSettingOrNull } from '@/lib/server/setting-store'
 import { badRequest, storageError, upstreamError } from '@/lib/server/errors'
+import { resolveMediaProxyConfig, type MediaProxyConfig } from '@/lib/shared/media-proxy'
 
 interface SaveResult {
   src: string
@@ -253,6 +254,11 @@ export async function createAdapter(config: SettingMedia, type: MediaType = conf
 export async function getMediaConfig(): Promise<SettingMedia> {
   const setting = await getSetting()
   return setting.media
+}
+
+export async function getMediaProxyConfig(): Promise<MediaProxyConfig> {
+  const setting = await getSettingOrNull()
+  return resolveMediaProxyConfig(setting?.media.proxy)
 }
 
 export interface SaveMediaInput {

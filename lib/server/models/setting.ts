@@ -2,6 +2,7 @@
 import { Schema, model, models, type Model } from 'mongoose'
 import {
   AUTO_IMPORT_DEFAULT_LIMIT,
+  MEDIA_PROXY_DEFAULT_PREFIX,
   MEDIA_TYPES,
   type MediaType,
 } from '@/lib/shared/constants'
@@ -14,10 +15,17 @@ export interface SettingAdmin {
   sessionVersion: number
 }
 
+export interface SettingMediaProxy {
+  enabled: boolean
+  baseUrl: string
+  pathPrefix: string
+}
+
 export interface SettingMedia {
   type: MediaType
   maxUploadSize: number
   allowedFormats: string[]
+  proxy?: SettingMediaProxy
   vercelToken?: string
   r2AccessKeyId?: string
   r2SecretAccessKey?: string
@@ -60,11 +68,28 @@ const adminSchema = new Schema<SettingAdmin>(
   { _id: false },
 )
 
+const proxySchema = new Schema<SettingMediaProxy>(
+  {
+    enabled: { type: Boolean, default: false },
+    baseUrl: { type: String, default: '' },
+    pathPrefix: { type: String, default: MEDIA_PROXY_DEFAULT_PREFIX },
+  },
+  { _id: false },
+)
+
 const mediaSchema = new Schema<SettingMedia>(
   {
     type: { type: String, enum: MEDIA_TYPES, required: true, default: 'base64' },
     maxUploadSize: { type: Number, required: true, default: 4 * 1024 * 1024 },
     allowedFormats: { type: [String], default: [] },
+    proxy: {
+      type: proxySchema,
+      default: () => ({
+        enabled: false,
+        baseUrl: '',
+        pathPrefix: MEDIA_PROXY_DEFAULT_PREFIX,
+      }),
+    },
     vercelToken: { type: String },
     r2AccessKeyId: { type: String },
     r2SecretAccessKey: { type: String },

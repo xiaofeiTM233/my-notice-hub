@@ -33,6 +33,8 @@ export const MEDIA_TYPE_LABEL: Record<MediaType, string> = {
   edgeone: 'EdgeOne Blob',
 }
 
+export const MEDIA_PROXY_DEFAULT_PREFIX = '/cache/'
+
 export const STORAGE_CREDENTIAL_KEYS = [
   'vercelToken',
   'r2AccessKeyId',

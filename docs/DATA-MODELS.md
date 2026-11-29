@@ -66,6 +66,9 @@
 | `media.type` | enum | 默认 `base64` |
 | `media.maxUploadSize` | number | 默认 4 MiB（Vercel 请求体上限） |
 | `media.allowedFormats` | string[] | 默认 png/jpg/jpeg/webp/gif/svg/pdf/zip/docx/xlsx/mp4 |
+| `media.proxy.enabled` | boolean | 外部图片反代开关，默认 `false` |
+| `media.proxy.baseUrl` | string | Worker 地址，例如 `https://cacher.example.workers.dev` |
+| `media.proxy.pathPrefix` | string | 反代路径前缀，默认 `/cache/` |
 | `media.vercelToken` 等凭证字段 | string | 按类型取用；接口只回 `set + 末四位掩码` |
 | `autoImport.enabled` | boolean | 是否参与每日定时导入，默认 `false` |
 | `autoImport.adapters` | string[] | 参与的远程适配器 id，默认空 |

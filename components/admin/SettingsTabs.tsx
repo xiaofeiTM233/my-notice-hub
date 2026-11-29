@@ -1,6 +1,17 @@
 // components/admin/SettingsTabs.tsx
 'use client'
-import { App, Button, Form, Input, InputNumber, Radio, Select, Skeleton, Tabs } from 'antd'
+import {
+  App,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Skeleton,
+  Switch,
+  Tabs,
+} from 'antd'
 import { signOut } from 'next-auth/react'
 import { useState } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -65,6 +76,10 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
   const [cleared, setCleared] = useState<string[]>([])
   const [savingStorage, setSavingStorage] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [proxyEnabled, setProxyEnabled] = useState(data.media.proxy.enabled)
+  const [proxyBaseUrl, setProxyBaseUrl] = useState(data.media.proxy.baseUrl)
+  const [proxyPathPrefix, setProxyPathPrefix] = useState(data.media.proxy.pathPrefix)
+  const [savingProxy, setSavingProxy] = useState(false)
 
   const saveUsername = async (values: { username: string }) => {
     try {
@@ -125,6 +140,35 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
       message.error(saveError instanceof Error ? saveError.message : '保存失败')
     } finally {
       setSavingStorage(false)
+    }
+  }
+
+  const saveProxy = async () => {
+    if (proxyEnabled && !proxyBaseUrl.trim()) {
+      message.error('请先填写反代地址')
+      return
+    }
+
+    setSavingProxy(true)
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        body: {
+          media: {
+            proxy: {
+              enabled: proxyEnabled,
+              baseUrl: proxyBaseUrl.trim(),
+              pathPrefix: proxyPathPrefix.trim(),
+            },
+          },
+        },
+      })
+      message.success('反代配置已保存')
+      refresh()
+    } catch (saveError) {
+      message.error(saveError instanceof Error ? saveError.message : '保存失败')
+    } finally {
+      setSavingProxy(false)
     }
   }
 
@@ -309,6 +353,35 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
           })
         )}
         <p className="muted">密钥保存后只回显掩码，留空表示不修改。</p>
+      </div>
+
+      <div className="admin-panel" style={{ gridColumn: '1 / -1' }}>
+        <div className="panel-title">外部图片反代</div>
+        <div className="row" style={{ marginBottom: 16 }}>
+          <Switch checked={proxyEnabled} onChange={setProxyEnabled} />
+          <span>{proxyEnabled ? '已启用' : '未启用'}</span>
+          <span className="muted">仅对「外部链接（URL）」媒体生效</span>
+        </div>
+        <Form.Item label="反代地址">
+          <Input
+            value={proxyBaseUrl}
+            placeholder="https://cacher.example.workers.dev"
+            onChange={(event) => setProxyBaseUrl(event.target.value)}
+          />
+        </Form.Item>
+        <Form.Item label="路径前缀">
+          <Input
+            value={proxyPathPrefix}
+            placeholder="/cache/"
+            onChange={(event) => setProxyPathPrefix(event.target.value)}
+          />
+        </Form.Item>
+        <p className="muted" style={{ marginTop: 0 }}>
+          开启后，无防盗链校验的外链图片会 302 到反代，由 Cloudflare 边缘缓存，原文件不转存；缓存时长由 Worker 的 CACHE_TTL 控制。
+        </p>
+        <Button type="primary" loading={savingProxy} onClick={saveProxy}>
+          保存反代配置
+        </Button>
       </div>
     </div>
   )

@@ -82,6 +82,8 @@ npm run dev
 - 默认 `base64`，单文件上限 512 KiB（Mongo 单文档 16 MiB 限制内）。
 - 其余类型凭证在后台「设置 → 媒体存储」填写，存 `Setting`，接口只回掩码。
 - 全局上传上限 4 MiB（Vercel 函数请求体约 4.5 MiB）；大文件请改用对象存储类型。
+- 外部图片反代在后台「设置 → 媒体存储 → 外部图片反代」配置，只作用于无 `referer` 的 `url` 类型内联请求；请求会 302 到 `my-cf-cacher` Worker，由 Cloudflare 边缘缓存，不转存字节。带 `referer` 的防盗链图床仍走原 `/api/media/{id}` 代理。
+- Worker 默认缓存 10 年；上游原地换图需要按来源调整 `CACHE_TTL` 或清 Cloudflare 缓存。
 
 ## Vercel 部署要点
 

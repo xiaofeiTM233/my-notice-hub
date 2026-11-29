@@ -18,6 +18,13 @@ export const settingsPatchSchema = z.object({
       maxUploadSize: z.number().int().min(1024).max(UPLOAD_MAX_BYTES).optional(),
       allowedFormats: z.array(z.string().trim().min(1).max(12)).min(1).max(30).optional(),
       credentials: z.record(z.string(), z.string().nullable()).optional(),
+      proxy: z
+        .object({
+          enabled: z.boolean().optional(),
+          baseUrl: z.string().trim().max(300).optional(),
+          pathPrefix: z.string().trim().max(60).optional(),
+        })
+        .optional(),
     })
     .optional(),
   autoImport: z

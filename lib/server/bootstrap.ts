@@ -5,6 +5,7 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
   DEFAULT_ALLOWED_FORMATS,
+  MEDIA_PROXY_DEFAULT_PREFIX,
   UPLOAD_MAX_BYTES,
 } from '@/lib/shared/constants'
 import { hashPassword } from './auth-password'
@@ -42,6 +43,11 @@ async function createSetting(): Promise<ISetting> {
             type: 'base64',
             maxUploadSize: UPLOAD_MAX_BYTES,
             allowedFormats: [...DEFAULT_ALLOWED_FORMATS],
+            proxy: {
+              enabled: false,
+              baseUrl: '',
+              pathPrefix: MEDIA_PROXY_DEFAULT_PREFIX,
+            },
           },
         },
       },

@@ -3,6 +3,7 @@ import 'server-only'
 import sanitizeHtml from 'sanitize-html'
 import type { ISetting, SettingAutoImport, SettingMedia } from './models/setting'
 import { AUTO_IMPORT_DEFAULT_LIMIT } from '@/lib/shared/constants'
+import { resolveMediaProxyConfig } from '@/lib/shared/media-proxy'
 import type { INotice } from './models/notice'
 import type { IMedia } from './models/media'
 import type {
@@ -152,6 +153,7 @@ export function toSettingDto(setting: ISetting): SettingDto {
       type: media.type,
       maxUploadSize: media.maxUploadSize,
       allowedFormats: media.allowedFormats,
+      proxy: resolveMediaProxyConfig(media.proxy),
       credentials: {
         vercelToken: maskSecret(media.vercelToken),
         r2AccessKeyId: maskSecret(media.r2AccessKeyId),

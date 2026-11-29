@@ -7,6 +7,11 @@ import { badRequest } from '@/lib/server/errors'
 import { settingsPatchSchema } from '@/lib/shared/contracts/settings'
 import { importAdapters } from '@/lib/server/import/registry'
 import { STORAGE_CREDENTIAL_KEYS } from '@/lib/shared/constants'
+import {
+  isHttpUrl,
+  normalizeProxyBaseUrl,
+  normalizeProxyPathPrefix,
+} from '@/lib/shared/media-proxy'
 import { Setting } from '@/lib/server/models/setting'
 import { clearSettingCache, getSetting } from '@/lib/server/setting-store'
 import { toSettingDto } from '@/lib/server/dto'
@@ -29,6 +34,25 @@ export const PATCH = withApi(async (request: NextRequest) => {
   if (patch.media?.maxUploadSize !== undefined) set['media.maxUploadSize'] = patch.media.maxUploadSize
   if (patch.media?.allowedFormats !== undefined) {
     set['media.allowedFormats'] = patch.media.allowedFormats.map((format) => format.toLowerCase())
+  }
+
+  if (patch.media?.proxy) {
+    const current = await getSetting()
+    const nextEnabled = patch.media.proxy.enabled ?? current.media.proxy?.enabled ?? false
+    const nextBaseUrl =
+      patch.media.proxy.baseUrl !== undefined
+        ? normalizeProxyBaseUrl(patch.media.proxy.baseUrl)
+        : normalizeProxyBaseUrl(current.media.proxy?.baseUrl)
+    if (nextBaseUrl && !isHttpUrl(nextBaseUrl)) throw badRequest('反代地址必须是 http(s) URL')
+    if (nextEnabled && !nextBaseUrl) throw badRequest('开启反代前请填写反代地址')
+
+    if (patch.media.proxy.enabled !== undefined) set['media.proxy.enabled'] = patch.media.proxy.enabled
+    if (patch.media.proxy.baseUrl !== undefined) set['media.proxy.baseUrl'] = nextBaseUrl
+    if (patch.media.proxy.pathPrefix !== undefined) {
+      const nextPathPrefix = normalizeProxyPathPrefix(patch.media.proxy.pathPrefix)
+      if (!/^\/[A-Za-z0-9._~\-/]*\/$/.test(nextPathPrefix)) throw badRequest('反代路径前缀格式无效')
+      set['media.proxy.pathPrefix'] = nextPathPrefix
+    }
   }
 
   for (const [key, value] of Object.entries(patch.media?.credentials ?? {})) {

@@ -61,9 +61,11 @@
 | GET | `/api/notices/{id}` | `NoticeDetail & { prev, next, attachments }` |
 | GET | `/api/channels` | `{ channel, count }[]` |
 | GET | `/api/tags?limit=60` | `{ tag, count }[]` |
-| GET/HEAD | `/api/media/{id}` | 文件字节；`?download=1` 附件下载；支持 `If-None-Match` |
+| GET/HEAD | `/api/media/{id}` | 文件字节；`?download=1` 附件下载；支持 `If-None-Match`；反代开启且媒体为无 `referer` 的 `url` 类型时返回 302 |
 
 媒体响应头：`Content-Type`、`Content-Length`、`ETag: "m-{id}"`、`Content-Disposition`、`Cache-Control`（base64/对象存储 `max-age=31536000, immutable`，`url` 类型 `max-age=3600`）、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'`。
+
+配置外部图片反代后，`type=url` 且没有 `referer` 的内联请求会返回 `302`，`Location` 指向 `<baseUrl><pathPrefix><原始地址>`，由 Cloudflare Worker 缓存；`?download=1` 不跳转。
 
 ### 管理（需登录）
 
@@ -83,7 +85,7 @@
 | POST | `/api/admin/import/parse` | `multipart/form-data`：`adapter` + `file` → 预览；远程适配器可省略 `file` |
 | POST | `/api/admin/import/commit` | `{ jobId, channel?, duplicate: 'skip' \| 'overwrite' }` |
 | GET | `/api/admin/settings` | 脱敏后的设置 |
-| PATCH | `/api/admin/settings` | `{ admin?: { username }, media?: { type, maxUploadSize, allowedFormats, credentials } }` |
+| PATCH | `/api/admin/settings` | `{ admin?: { username }, media?: { type, maxUploadSize, allowedFormats, credentials, proxy?: { enabled, baseUrl, pathPrefix } } }` |
 | POST | `/api/admin/settings/password` | `{ currentPassword, newPassword }` |
 | POST | `/api/admin/settings/storage/test` | `{ type? }`，写入并读回 1×1 PNG |
 
