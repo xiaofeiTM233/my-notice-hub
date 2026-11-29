@@ -84,6 +84,8 @@ npm run dev
 - 全局上传上限 4 MiB（Vercel 函数请求体约 4.5 MiB）；大文件请改用对象存储类型。
 - 外部图片反代在后台「设置 → 媒体存储 → 外部图片反代」配置，只作用于无 `referer` 的 `url` 类型内联请求；请求会 302 到 `my-cf-cacher` Worker，由 Cloudflare 边缘缓存，不转存字节。带 `referer` 的防盗链图床仍走原 `/api/media/{id}` 代理。
 - Worker 默认缓存 10 年；上游原地换图需要按来源调整 `CACHE_TTL` 或清 Cloudflare 缓存。
+- 封面、缩略图和头像经 `next/image` 优化为 WebP；源地址是 `/api/media/{id}?raw=1`，`raw=1` 让媒体路由跳过 302，图片优化器才能拿到 2xx 字节。`next.config.ts` 只允许优化 `/api/media/**`，无需配置 `remotePatterns`。
+- 图片优化结果至少缓存 1 天；Vercel 部署后留意套餐的图片优化配额和超出计费。
 
 ## Vercel 部署要点
 

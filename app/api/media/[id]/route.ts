@@ -40,13 +40,12 @@ async function loadMedia(mediaId: string) {
 }
 
 // 反代不转发 referer，带防盗链校验的图床仍由原代理读取，避免 403。
-async function buildProxyRedirect(
-  media: IMedia,
-  download: boolean,
-): Promise<Response | null> {
-  if (download || media.type !== 'url' || media.referer) return null
+async function resolveProxyUrl(media: IMedia): Promise<string | null> {
+  if (media.type !== 'url' || media.referer) return null
+  return buildMediaProxyUrl(await getMediaProxyConfig(), media.src)
+}
 
-  const proxyUrl = buildMediaProxyUrl(await getMediaProxyConfig(), media.src)
+function buildProxyRedirect(proxyUrl: string | null): Response | null {
   if (!proxyUrl) return null
 
   return new Response(null, {
@@ -65,8 +64,12 @@ export const GET = withApi(
     const mediaId = requireObjectId(id)
     const media = await loadMedia(mediaId)
     const download = request.nextUrl.searchParams.get('download') === '1'
-    const redirect = await buildProxyRedirect(media, download)
-    if (redirect) return redirect
+    const raw = request.nextUrl.searchParams.get('raw') === '1'
+    const proxyUrl = await resolveProxyUrl(media)
+    if (!download && !raw) {
+      const redirect = buildProxyRedirect(proxyUrl)
+      if (redirect) return redirect
+    }
 
     const etag = `"m-${mediaId}"`
 
@@ -76,7 +79,7 @@ export const GET = withApi(
       return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': cacheControl } })
     }
 
-    const { buffer, mime } = await readMedia(media)
+    const { buffer, mime } = await readMedia(media, proxyUrl)
 
     return new Response(new Uint8Array(buffer), {
       status: 200,
@@ -91,10 +94,14 @@ export const HEAD = withApi(
     const mediaId = requireObjectId(id)
     const media = await loadMedia(mediaId)
     const download = request.nextUrl.searchParams.get('download') === '1'
-    const redirect = await buildProxyRedirect(media, download)
-    if (redirect) return redirect
+    const raw = request.nextUrl.searchParams.get('raw') === '1'
+    const proxyUrl = await resolveProxyUrl(media)
+    if (!download && !raw) {
+      const redirect = buildProxyRedirect(proxyUrl)
+      if (redirect) return redirect
+    }
 
-    const { buffer, mime } = await readMedia(media)
+    const { buffer, mime } = await readMedia(media, proxyUrl)
 
     return new Response(null, {
       status: 200,

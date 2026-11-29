@@ -2087,7 +2087,7 @@
           "媒体"
         ],
         "summary": "读取媒体字节流",
-        "description": "公开接口，返回原始字节而非 JSON envelope。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。配置外部图片反代后，无 `referer` 的 `url` 类型内联请求返回 302 到反代地址。",
+        "description": "公开接口，返回原始字节而非 JSON envelope。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。配置外部图片反代后，无 `referer` 的 `url` 类型内联请求返回 302 到反代地址；`?raw=1` 跳过 302，供 next/image 优化器读取字节。",
         "operationId": "getMediaFile",
         "security": [],
         "parameters": [
@@ -2098,6 +2098,17 @@
             "name": "download",
             "in": "query",
             "description": "为 `1` 时响应头 `Content-Disposition` 变为 `attachment` 并带上 UTF-8 文件名，用于附件下载",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "raw",
+            "in": "query",
+            "description": "内部使用：为 `1` 时跳过外部图片反代的 302，直接返回字节，供 next/image 优化器读取",
             "schema": {
               "type": "string",
               "enum": [

@@ -61,11 +61,11 @@
 | GET | `/api/notices/{id}` | `NoticeDetail & { prev, next, attachments }` |
 | GET | `/api/channels` | `{ channel, count }[]` |
 | GET | `/api/tags?limit=60` | `{ tag, count }[]` |
-| GET/HEAD | `/api/media/{id}` | 文件字节；`?download=1` 附件下载；支持 `If-None-Match`；反代开启且媒体为无 `referer` 的 `url` 类型时返回 302 |
+| GET/HEAD | `/api/media/{id}` | 文件字节；`?download=1` 附件下载；`?raw=1` 跳过 302 供 next/image 读取；支持 `If-None-Match`；反代开启且媒体为无 `referer` 的 `url` 类型时返回 302 |
 
 媒体响应头：`Content-Type`、`Content-Length`、`ETag: "m-{id}"`、`Content-Disposition`、`Cache-Control`（base64/对象存储 `max-age=31536000, immutable`，`url` 类型 `max-age=3600`）、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'`。
 
-配置外部图片反代后，`type=url` 且没有 `referer` 的内联请求会返回 `302`，`Location` 指向 `<baseUrl><pathPrefix><原始地址>`，由 Cloudflare Worker 缓存；`?download=1` 不跳转。
+配置外部图片反代后，`type=url` 且没有 `referer` 的内联请求会返回 `302`，`Location` 指向 `<baseUrl><pathPrefix><原始地址>`，由 Cloudflare Worker 缓存；`?download=1` 和 `?raw=1` 不跳转。`raw=1` 供 `next/image` 优化器读取字节，返回的 `Content-Type` 优先按图片魔数校正，避免图床回 `application/octet-stream`。
 
 ### 管理（需登录）
 

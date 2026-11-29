@@ -32,7 +32,8 @@ export function MediaImage({
     )
   }
 
-  const src = `/api/media/${mediaId}`
+  // raw=1 让路由跳过外链 302，next/image 优化器才能拿到字节并转成 WebP。
+  const src = `/api/media/${mediaId}?raw=1`
 
   if (fill) {
     return (
@@ -42,7 +43,7 @@ export function MediaImage({
         fill
         sizes={sizes ?? '(max-width: 768px) 100vw, 420px'}
         className={className}
-        unoptimized
+        quality={75}
         onError={() => setFailed(true)}
       />
     )
@@ -55,7 +56,7 @@ export function MediaImage({
       width={width ?? 160}
       height={height ?? 100}
       className={className}
-      unoptimized
+      quality={75}
       onError={() => setFailed(true)}
     />
   )

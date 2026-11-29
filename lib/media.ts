@@ -51,6 +51,32 @@ export function mimeFromFormat(format: string): string {
   return MIME_BY_FORMAT[format.toLowerCase()] ?? 'application/octet-stream'
 }
 
+// 部分图床只回 application/octet-stream，按魔数识别真实图片类型供浏览器和优化器使用。
+function sniffImageMime(buffer: Buffer): string | null {
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png'
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  if (buffer.length >= 6) {
+    const head = buffer.subarray(0, 6).toString('ascii')
+    if (head === 'GIF87a' || head === 'GIF89a') return 'image/gif'
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp'
+  }
+  if (buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buffer.subarray(8, 12).toString('ascii')
+    if (brand === 'avif' || brand === 'avis') return 'image/avif'
+  }
+  return null
+}
+
 export function formatFromFilename(filename: string): string {
   const match = /\.([a-zA-Z0-9]{1,10})$/.exec(filename)
   return match ? match[1].toLowerCase() : 'bin'
@@ -326,16 +352,24 @@ export async function saveMedia(input: SaveMediaInput): Promise<IMedia> {
   return doc
 }
 
-export async function readMedia(media: IMedia): Promise<{ buffer: Buffer; mime: string }> {
+export async function readMedia(
+  media: IMedia,
+  proxyUrl?: string | null,
+): Promise<{ buffer: Buffer; mime: string }> {
   const mime = mimeFromFormat(media.format)
 
   if (media.type === 'base64') {
-    return { buffer: Buffer.from(media.src.replace(/^data:[^;]+;base64,/, ''), 'base64'), mime }
+    const buffer = Buffer.from(media.src.replace(/^data:[^;]+;base64,/, ''), 'base64')
+    return { buffer, mime: sniffImageMime(buffer) ?? mime }
   }
   if (media.type === 'url') {
-    // 部分图床校验来源页，媒体上的 referer 供代理请求带上
-    const result = await fetchBuffer(media.src, media.referer)
-    return { buffer: result.buffer, mime: result.contentType ?? mime }
+    // 图片优化器只接受 2xx 响应，读取字节时优先走反代，避免拿到 302。
+    const result = await fetchBuffer(proxyUrl || media.src, proxyUrl ? undefined : media.referer)
+    const upstreamMime = result.contentType?.split(';')[0].trim().toLowerCase()
+    return {
+      buffer: result.buffer,
+      mime: sniffImageMime(result.buffer) ?? (upstreamMime?.startsWith('image/') ? upstreamMime : mime),
+    }
   }
 
   const config = await getMediaConfig()
