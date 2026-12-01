@@ -1,14 +1,33 @@
 // lib/shared/format.ts
 
-function pad(value: number): string {
-  return String(value).padStart(2, '0')
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function dateFormatter(timeZone?: string): Intl.DateTimeFormat {
+  const key = timeZone ?? 'local'
+  const cached = dateFormatters.get(key)
+  if (cached) return cached
+
+  const formatter = new Intl.DateTimeFormat('zh-CN', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  dateFormatters.set(key, formatter)
+  return formatter
 }
 
-export function formatDate(seconds?: number | null, withTime = false): string {
+// timeZone 只在服务端渲染时传入，浏览器侧保持访问者本地时区。
+export function formatDate(seconds?: number | null, withTime = false, timeZone?: string): string {
   if (!seconds) return '—'
-  const date = new Date(seconds * 1000)
-  const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-  return withTime ? `${base} ${pad(date.getHours())}:${pad(date.getMinutes())}` : base
+  const parts = dateFormatter(timeZone).formatToParts(new Date(seconds * 1000))
+  const pick = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? ''
+  const date = `${pick('year')}-${pick('month')}-${pick('day')}`
+  return withTime ? `${date} ${pick('hour')}:${pick('minute')}` : date
 }
 
 export function formatRelative(seconds?: number | null): string {

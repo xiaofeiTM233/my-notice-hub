@@ -2,6 +2,8 @@
 
 export const SITE_NAME = '通知中心'
 export const SITE_DESCRIPTION = '内部通知与公告聚合站'
+// 服务端可能部署在 UTC 环境，公告时间按站点所在时区输出，避免渲染结果随机器时区漂移。
+export const SITE_TIME_ZONE = 'Asia/Shanghai'
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? ''
 
 export const NOTICE_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const

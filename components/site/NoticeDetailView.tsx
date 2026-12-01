@@ -6,23 +6,22 @@ import {
   DownloadOutlined,
   FileTextOutlined,
 } from '@ant-design/icons'
-import { App, Button, Skeleton, Tag } from 'antd'
+import { App, Button, Tag } from 'antd'
 import Link from 'next/link'
-import { ErrorState } from '@/components/common/ErrorState'
 import { MediaImage } from '@/components/common/MediaImage'
 import { ArticleToc } from '@/components/site/ArticleToc'
-import { ContentRenderer } from '@/components/editor/ContentRenderer'
-import { useApiQuery } from '@/hooks/useApiQuery'
-import { PRIORITY_LABEL } from '@/lib/shared/constants'
+import { PRIORITY_LABEL, SITE_TIME_ZONE } from '@/lib/shared/constants'
 import { formatDate } from '@/lib/shared/format'
-import type { NoticeDetailResponse } from '@/lib/shared/types'
+import type { MarkdownHeading, NoticeDetailResponse } from '@/lib/shared/types'
 
-export function NoticeDetailView({ noticeId }: { noticeId: string }) {
-  const { data, loading, error, refresh } = useApiQuery<NoticeDetailResponse>(
-    `/api/notices/${noticeId}`,
-  )
+interface NoticeDetailViewProps {
+  notice: Omit<NoticeDetailResponse, 'body'>
+  bodyHtml: string
+  headings: MarkdownHeading[]
+}
+
+export function NoticeDetailView({ notice, bodyHtml, headings }: NoticeDetailViewProps) {
   const { message } = App.useApp()
-  const editorId = `notice-${noticeId}`
 
   const copyLink = async () => {
     try {
@@ -33,24 +32,6 @@ export function NoticeDetailView({ noticeId }: { noticeId: string }) {
     }
   }
 
-  if (error) {
-    return (
-      <div className="site-container">
-        <ErrorState message={error.message} onRetry={refresh} />
-      </div>
-    )
-  }
-
-  if (loading || !data) {
-    return (
-      <div className="site-container">
-        <div className="detail-article">
-          <Skeleton active avatar paragraph={{ rows: 8 }} />
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="site-container">
       <div className="breadcrumb-line">
@@ -59,44 +40,44 @@ export function NoticeDetailView({ noticeId }: { noticeId: string }) {
         </Link>
       </div>
 
-      <div className={data.bodyFormat === 'markdown' ? 'detail-layout' : 'detail-layout single'}>
+      <div className={headings.length > 0 ? 'detail-layout' : 'detail-layout single'}>
         <article className="detail-article">
-          <h1 className="detail-title">{data.title}</h1>
+          <h1 className="detail-title">{notice.title}</h1>
 
           <div className="detail-meta">
             <Tag variant="filled" color="blue">
-              {data.channel}
+              {notice.channel}
             </Tag>
-            <span>{formatDate(data.timestamp, true)}</span>
-            {data.author?.name ? (
+            <span>{formatDate(notice.timestamp, true, SITE_TIME_ZONE)}</span>
+            {notice.author?.name ? (
               <>
                 <span className="meta-dot" aria-hidden />
-                <span>{data.author.name}</span>
+                <span>{notice.author.name}</span>
               </>
             ) : null}
             <span className="meta-dot" aria-hidden />
             <span className="priority">
-              <span className={`priority-dot ${data.priority}`} aria-hidden />
-              {PRIORITY_LABEL[data.priority]}
+              <span className={`priority-dot ${notice.priority}`} aria-hidden />
+              {PRIORITY_LABEL[notice.priority]}
             </span>
             <Button type="text" size="small" icon={<CopyOutlined />} onClick={copyLink}>
               复制链接
             </Button>
           </div>
 
-          {data.cover ? (
+          {notice.cover ? (
             <div className="detail-cover">
-              <MediaImage mediaId={data.cover} alt={data.title} fill sizes="800px" />
+              <MediaImage mediaId={notice.cover} alt={notice.title} fill sizes="800px" />
             </div>
           ) : null}
 
-          <ContentRenderer body={data.body} bodyFormat={data.bodyFormat} editorId={editorId} />
+          <div className="rich-content" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
 
-          {data.attachments.length > 0 ? (
+          {notice.attachments.length > 0 ? (
             <section className="detail-section">
               <h2 className="detail-section-title">附件</h2>
               <div className="attachment-list">
-                {data.attachments.map((item) => (
+                {notice.attachments.map((item) => (
                   <a
                     key={item.id}
                     className="attachment-item"
@@ -113,11 +94,11 @@ export function NoticeDetailView({ noticeId }: { noticeId: string }) {
             </section>
           ) : null}
 
-          {data.tags.length > 0 ? (
+          {notice.tags.length > 0 ? (
             <section className="detail-section">
               <h2 className="detail-section-title">标签</h2>
               <div className="detail-tags">
-                {data.tags.map((tag) => (
+                {notice.tags.map((tag) => (
                   <Tag key={tag} variant="filled">
                     #{tag}
                   </Tag>
@@ -127,22 +108,22 @@ export function NoticeDetailView({ noticeId }: { noticeId: string }) {
           ) : null}
 
           <div className="prev-next">
-            {data.prev ? (
-              <Link className="prev-next-item" href={`/notices/${data.prev.id}`}>
+            {notice.prev ? (
+              <Link className="prev-next-item" href={`/notices/${notice.prev.id}`}>
                 <span>上一篇</span>
-                <span className="prev-next-title">{data.prev.title}</span>
+                <span className="prev-next-title">{notice.prev.title}</span>
               </Link>
             ) : null}
-            {data.next ? (
-              <Link className="prev-next-item next" href={`/notices/${data.next.id}`}>
+            {notice.next ? (
+              <Link className="prev-next-item next" href={`/notices/${notice.next.id}`}>
                 <span>下一篇</span>
-                <span className="prev-next-title">{data.next.title}</span>
+                <span className="prev-next-title">{notice.next.title}</span>
               </Link>
             ) : null}
           </div>
         </article>
 
-        {data.bodyFormat === 'markdown' ? <ArticleToc editorId={editorId} /> : null}
+        {headings.length > 0 ? <ArticleToc headings={headings} /> : null}
       </div>
     </div>
   )

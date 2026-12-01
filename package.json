@@ -24,6 +24,7 @@
     "antd": "^6.7.1",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
+    "markdown-it": "^14.3.3",
     "md-editor-rt": "^7.1.0",
     "mongoose": "^9.12.2",
     "next": "16.4.6",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

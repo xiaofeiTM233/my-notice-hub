@@ -43,6 +43,17 @@ export interface NoticeDetailResponse extends NoticeDetailDto {
   attachments: NoticeAttachmentDto[]
 }
 
+export interface MarkdownHeading {
+  id: string
+  text: string
+  level: number
+}
+
+export interface RenderedNoticeBody {
+  html: string
+  headings: MarkdownHeading[]
+}
+
 export interface MediaDto {
   id: string
   type: MediaType
