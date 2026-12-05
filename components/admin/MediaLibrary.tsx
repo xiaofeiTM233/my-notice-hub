@@ -23,6 +23,7 @@ import {
   type TableColumnsType,
 } from 'antd'
 import { useState } from 'react'
+import { MediaEditModal } from '@/components/admin/MediaEditModal'
 import { MediaUploadModal } from '@/components/admin/MediaUploadModal'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -50,6 +51,7 @@ export function MediaLibrary() {
   const [page, setPage] = useState(1)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [preview, setPreview] = useState<MediaDto | null>(null)
+  const [editing, setEditing] = useState<MediaDto | null>(null)
 
   const { data, loading, error, refresh } = useApiQuery<Paginated<MediaDto>>('/api/admin/media', {
     q: keyword,
@@ -65,35 +67,6 @@ export function MediaLibrary() {
     } catch {
       message.warning('复制失败，请手动复制')
     }
-  }
-
-  const rename = (media: MediaDto) => {
-    let nextName = media.name
-    modal.confirm({
-      title: '重命名媒体',
-      content: (
-        <Input
-          defaultValue={media.name}
-          placeholder="媒体名称"
-          onChange={(event) => {
-            nextName = event.target.value
-          }}
-        />
-      ),
-      okText: '保存',
-      cancelText: '取消',
-      onOk: async () => {
-        const name = nextName.trim()
-        if (!name) {
-          message.warning('名称不能为空')
-          return Promise.reject(new Error('empty'))
-        }
-        await apiFetch(`/api/admin/media/${media.id}`, { method: 'PATCH', body: { name } })
-        message.success('已更新')
-        refresh()
-        return undefined
-      },
-    })
   }
 
   const remove = (media: MediaDto) => {
@@ -193,8 +166,8 @@ export function MediaLibrary() {
             size="small"
             type="text"
             icon={<EditOutlined />}
-            onClick={() => rename(media)}
-            aria-label="重命名"
+            onClick={() => setEditing(media)}
+            aria-label="编辑信息"
           />
           <Button
             size="small"
@@ -306,7 +279,7 @@ export function MediaLibrary() {
               </div>
               <div className="media-actions">
                 <Button size="small" type="text" icon={<CopyOutlined />} onClick={() => copyLink(media)} aria-label="复制链接" />
-                <Button size="small" type="text" icon={<EditOutlined />} onClick={() => rename(media)} aria-label="重命名" />
+                <Button size="small" type="text" icon={<EditOutlined />} onClick={() => setEditing(media)} aria-label="编辑信息" />
                 <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => remove(media)} aria-label="删除" />
               </div>
             </div>
@@ -338,6 +311,17 @@ export function MediaLibrary() {
       ) : null}
 
       {uploadModal}
+
+      <MediaEditModal
+        open={editing !== null}
+        media={editing}
+        onCancel={() => setEditing(null)}
+        onSaved={(updated) => {
+          refresh()
+          // 预览抽屉可能正开着，同步替换它持有的旧数据避免显示改名前的内容
+          setPreview((prev) => (prev && prev.id === updated.id ? updated : prev))
+        }}
+      />
 
       <Drawer
         open={preview !== null}
@@ -377,6 +361,9 @@ export function MediaLibrary() {
               <a href={`/api/media/${preview.id}?download=1`} target="_blank" rel="noreferrer">
                 <Button icon={<DownloadOutlined />}>下载原文件</Button>
               </a>
+              <Button icon={<EditOutlined />} onClick={() => setEditing(preview)}>
+                编辑信息
+              </Button>
             </div>
           </div>
         ) : null}
