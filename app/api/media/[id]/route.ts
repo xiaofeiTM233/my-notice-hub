@@ -6,6 +6,7 @@ import { requireObjectId } from '@/lib/server/params'
 import { notFound } from '@/lib/server/errors'
 import { getMediaProxyConfig, readMedia } from '@/lib/media'
 import { Media, type IMedia } from '@/lib/server/models/media'
+import { toMediaDto } from '@/lib/server/dto'
 import { buildMediaProxyUrl } from '@/lib/shared/media-proxy'
 
 function buildHeaders(
@@ -63,8 +64,10 @@ export const GET = withApi(
     const { id } = await context.params
     const mediaId = requireObjectId(id)
     const media = await loadMedia(mediaId)
-    const download = request.nextUrl.searchParams.get('download') === '1'
-    const raw = request.nextUrl.searchParams.get('raw') === '1'
+    const params = request.nextUrl.searchParams
+    if (params.get('info') === '1') return toMediaDto(media)
+    const download = params.get('download') === '1'
+    const raw = params.get('raw') === '1'
     const proxyUrl = await resolveProxyUrl(media)
     if (!download && !raw) {
       const redirect = buildProxyRedirect(proxyUrl)

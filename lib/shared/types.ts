@@ -61,6 +61,8 @@ export interface MediaDto {
   name: string
   author: NoticeAuthorDto | null
   url: string
+  // 仅 url 类型返回原始外链地址，其余类型不下发适配器内部标识。
+  src?: string
   size?: number
 }
 

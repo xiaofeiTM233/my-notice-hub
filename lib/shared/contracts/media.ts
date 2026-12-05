@@ -34,8 +34,25 @@ export const mediaDtoSchema = z.object({
     })
     .nullable(),
   url: z.string(),
+  // 仅 url 类型返回原始外链地址，其余类型仍不下发适配器内部标识。
+  src: z.string().optional(),
   size: z.number().optional(),
 })
 
 export type MediaUpdateInput = z.infer<typeof mediaUpdateSchema>
 export type MediaQueryInput = z.infer<typeof mediaQuerySchema>
+
+function positiveInt(value: string | null, fallback: number): number {
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+}
+
+export function parseMediaQuery(params: URLSearchParams): MediaQueryInput {
+  return mediaQuerySchema.parse({
+    q: (params.get('q') ?? '').trim(),
+    type: params.get('type') ?? undefined,
+    format: params.get('format') ?? undefined,
+    page: positiveInt(params.get('page'), 1),
+    pageSize: positiveInt(params.get('pageSize'), DEFAULT_PAGE_SIZE * 2),
+  })
+}

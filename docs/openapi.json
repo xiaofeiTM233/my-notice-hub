@@ -988,7 +988,7 @@
       },
       "Media": {
         "type": "object",
-        "description": "媒体条目。适配器内部标识 `src`、`referer`、`hash` 一律不下发",
+        "description": "媒体条目。适配器内部标识 `referer`、`hash` 一律不下发；`src` 仅在 `type=url` 时下发原始外链地址",
         "required": [
           "id",
           "type",
@@ -1027,6 +1027,10 @@
           "url": {
             "type": "string",
             "description": "固定为站内代理路径 `/api/media/{id}`，不暴露真实存储地址"
+          },
+          "src": {
+            "type": "string",
+            "description": "原始外链地址。仅 `type=url` 返回，其他存储类型不下发"
           },
           "size": {
             "type": "integer",
@@ -2101,13 +2105,116 @@
         }
       }
     },
+    "/api/media": {
+      "get": {
+        "tags": [
+          "媒体"
+        ],
+        "summary": "查询媒体信息",
+        "description": "公开接口。分页返回媒体元信息，支持按名称关键词、存储类型与扩展名过滤。`url` 类型条目会返回原始 `src`，其他存储类型不下发内部标识。",
+        "operationId": "listMedia",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "名称关键词，最长 80 字",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "媒体存储类型",
+            "schema": {
+              "$ref": "#/components/schemas/MediaType"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "小写扩展名，如 png / pdf",
+            "schema": {
+              "type": "string",
+              "maxLength": 10
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，默认 1",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页条数，默认 24，上限 60",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MediaListResponse"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ApiMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/media/{id}": {
       "get": {
         "tags": [
           "媒体"
         ],
         "summary": "读取媒体字节流",
-        "description": "公开接口，返回原始字节而非 JSON envelope。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。配置外部图片反代后，无 `referer` 的 `url` 类型内联请求返回 302 到反代地址；`?raw=1` 跳过 302，供 next/image 优化器读取字节。",
+        "description": "公开接口。默认返回原始字节而非 JSON envelope；`?info=1` 时返回媒体元信息 JSON，其中 `url` 类型含原始 `src`。支持 `If-None-Match` 条件请求：ETag 命中时返回 304 且无响应体。`url` 类型媒体由服务端代理远端资源，失败回 `UPSTREAM_ERROR`。配置外部图片反代后，无 `referer` 的 `url` 类型内联请求返回 302 到反代地址；`?raw=1` 跳过 302，供 next/image 优化器读取字节。",
         "operationId": "getMediaFile",
         "security": [],
         "parameters": [
@@ -2129,6 +2236,17 @@
             "name": "raw",
             "in": "query",
             "description": "内部使用：为 `1` 时跳过外部图片反代的 302，直接返回字节，供 next/image 优化器读取",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "info",
+            "in": "query",
+            "description": "为 `1` 时返回媒体元信息 JSON，不读取文件字节",
             "schema": {
               "type": "string",
               "enum": [
@@ -2188,6 +2306,28 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Media"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ApiMeta"
+                    }
+                  }
                 }
               }
             }

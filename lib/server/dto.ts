@@ -132,6 +132,7 @@ export function toMediaDto(doc: IMedia, size?: number): MediaDto {
     name: doc.name ?? '',
     author: toAuthorDto(doc.author),
     url: `/api/media/${String(doc._id)}`,
+    src: doc.type === 'url' ? doc.src : undefined,
     size,
   }
 }

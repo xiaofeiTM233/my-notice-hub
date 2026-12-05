@@ -10,7 +10,7 @@
 
 - **形态**：单仓库、单 Next 应用，**严格前后端分离**。后端只有 `app/api/**/route.ts`；页面全是客户端组件，通过统一 fetch 客户端调自己的 API；页面层不 import 任何 Mongoose 模型。
 - **视觉**：Ant Design 6（`zh_CN`）+ Tailwind 4 仅做布局工具类，自建设计令牌，明暗双主题。品牌与标题写死，无页脚，图标沿用 `public/vercel.svg`。
-- **媒体**：六种存储（base64 / url / r2 / vercel / webdav / edgeone）全部收敛在**单个** `lib/media.ts`；对外只有 `/api/media/{id}`，任何响应体都不出现原始 `src`。
+- **媒体**：六种存储（base64 / url / r2 / vercel / webdav / edgeone）全部收敛在**单个** `lib/media.ts`；对外经 `/api/media/{id}` 访问，媒体信息接口只对 `url` 类型返回原始 `src`，其余类型仍不下发适配器内部标识。
 - **导入**：适配器接口 + 注册表 + 三步向导全部就绪，已接入 `zmd`（聚合接口）与 `zmd-web`（官网公告）适配器，均支持实时拉取。
 - **数据**：你给的 2 个模型（通知 / 媒体）+ `Setting`（`_id: "singleton"`）+ `ImportJob`（导入暂存）。**不建日志集合、不做互动写入、不做 SEO**。
 - **部署**：Vercel。上传上限 4 MB（平台请求体限制），base64 单文件 512 KiB，初始化在首次登录请求时完成。
@@ -288,7 +288,7 @@ public/                          vercel.svg（Logo/图标）、file.svg（空态
 
 - `toId(doc)` 统一 `String(doc._id)`；入口先 `isValidObjectId`，非法直接 400 而非 500。
 - 列表 DTO **不含** `body`、`extra`、`interaction`；详情 DTO 含 `body` 与 `entities`，不含 `interaction`。
-- 媒体 DTO **不含** `src`：只给 `{id, type, format, name, author, url: "/api/media/{id}"}`。
+- 媒体 DTO 只给 `{id, type, format, name, author, url: "/api/media/{id}"}`；`src` 仅在 `type=url` 时额外返回原始外链地址。
 - 公开与管理共用 `queries/notice.ts`，以 `scope: 'public' | 'admin'` 区分字段与过滤。
 
 ---
@@ -694,7 +694,7 @@ npm i -D @types/sanitize-html tsx
 - [ ] 访客列表三视图、全部筛选条件、排序、分页、空态、错误态、骨架屏可用，URL 可分享可回退。
 - [ ] 详情页 Markdown 与 HTML 正文均正确渲染，HTML 已净化（注入 `<script>` 无效），目录可跳转，附件可下载。
 - [ ] 后台完成「登录 → 新建 → 前台可见 → 编辑 → 删除」全链路；媒体上传/预览/复制链接/删除可用，被引用时有提示。
-- [ ] 媒体只经 `/api/media/{id}` 暴露，任何响应体都不出现原始 `src`。
+- [ ] 媒体字节只经 `/api/media/{id}` 暴露；媒体信息接口仅对 `url` 类型返回原始 `src`，其他类型不下发适配器内部标识。
 - [ ] 导入页在空注册表下给出明确空态与接入说明，导入接口就绪。
 - [ ] 设置页可改密码（旧会话失效）与存储配置（密钥脱敏回显、测试连接可用）。
 - [ ] 明暗双主题在访客站与后台均无闪动；1440/1024/390 三档布局正确。

@@ -40,7 +40,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `type` | enum | ✔ | `base64 / url / r2 / vercel / webdav / edgeone` |
-| `src` | string | ✔ | 适配器内部标识；**任何接口都不下发** |
+| `src` | string | ✔ | 适配器内部标识；仅 `url` 类型在媒体信息接口中返回原始外链地址，其余类型不下发 |
 | `format` | string | ✔ | 小写扩展名，白名单见设置 |
 | `name` | string | ✘ | 展示名 |
 | `author` | object | ✘ | `{ name?, avatar? }` |
@@ -97,4 +97,4 @@
 - `toId(doc)` = `String(_id)`；入口先用 `^[0-9a-fA-F]{24}$` 校验，非法直接 400。
 - 列表 DTO 不含 `body / extra / interaction`；详情 DTO 含 `body / entities / attachments`，不含 `interaction`。
 - 公开详情：`bodyFormat` 为 `html` 时，正文经 `sanitize-html` 白名单净化后返回；管理端返回原始正文供编辑器使用。
-- 媒体 DTO 只给 `{ id, type, format, name, author, url }`，`url` 恒为 `/api/media/{id}`。
+- 媒体 DTO 给 `{ id, type, format, name, author, url, src? }`，`url` 恒为 `/api/media/{id}`；`src` 仅在 `type=url` 时返回。
