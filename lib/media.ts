@@ -315,7 +315,21 @@ export async function fetchRemoteHash(
   return { hash: hashBuffer(buffer), size: buffer.length }
 }
 
-export async function saveMedia(input: SaveMediaInput): Promise<IMedia> {
+export interface StoredMediaFile {
+  type: MediaType
+  src: string
+  format: string
+  name: string
+  hash: string
+  size: number
+}
+
+// 只写存储不建记录，供表单先上传再随其余字段一并保存
+export async function storeMediaBuffer(input: {
+  name: string
+  buffer: Buffer
+  format: string
+}): Promise<StoredMediaFile> {
   const config = await getMediaConfig()
   const format = input.format.toLowerCase()
 
@@ -326,11 +340,27 @@ export async function saveMedia(input: SaveMediaInput): Promise<IMedia> {
     throw badRequest(`不支持的格式：${format}`)
   }
 
-  const limit = config.type === 'base64' ? Math.min(config.maxUploadSize, BASE64_MAX_BYTES) : config.maxUploadSize
+  const limit =
+    config.type === 'base64'
+      ? Math.min(config.maxUploadSize, BASE64_MAX_BYTES)
+      : config.maxUploadSize
   if (input.buffer.length > limit) {
     throw badRequest(`文件超过上限 ${Math.floor(limit / 1024)} KB`)
   }
 
+  const adapter = await createAdapter(config)
+  const result = await adapter.save(input.name, input.buffer, format)
+  return {
+    type: config.type,
+    src: result.src,
+    format,
+    name: input.name,
+    hash: hashBuffer(input.buffer),
+    size: input.buffer.length,
+  }
+}
+
+export async function saveMedia(input: SaveMediaInput): Promise<IMedia> {
   await dbConnect()
   const hash = hashBuffer(input.buffer)
   // 上传同字节文件直接复用已有媒体，不重复占存储
@@ -339,12 +369,11 @@ export async function saveMedia(input: SaveMediaInput): Promise<IMedia> {
     if (existing) return existing
   }
 
-  const adapter = await createAdapter(config)
-  const result = await adapter.save(input.name, input.buffer, format)
+  const stored = await storeMediaBuffer(input)
   const doc = await Media.create({
-    type: config.type,
-    src: result.src,
-    format,
+    type: stored.type,
+    src: stored.src,
+    format: stored.format,
     name: input.name,
     author: input.author,
     hash,

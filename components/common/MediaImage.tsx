@@ -35,8 +35,9 @@ export function MediaImage({
     )
   }
 
-  // 两种图片链路互斥：next 模式给优化器 raw=1，cacher 模式直连媒体路由并跟随 302。
-  const src = useCacher ? `/api/media/${mediaId}` : `/api/media/${mediaId}?raw=1`
+  // 头像等字段可能直接存外链或 data URI，外链值不经媒体路由
+  const isDirect = /^(https?:\/\/|data:|\/)/i.test(mediaId)
+  const src = isDirect ? mediaId : useCacher ? `/api/media/${mediaId}` : `/api/media/${mediaId}?raw=1`
 
   if (fill) {
     return (

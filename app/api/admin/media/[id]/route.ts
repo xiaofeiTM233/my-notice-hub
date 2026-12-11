@@ -22,6 +22,8 @@ export const PATCH = withApi(
     const patch: Record<string, unknown> = {}
     if (input.name !== undefined) patch.name = input.name
     if (input.author !== undefined) patch.author = input.author
+    if (input.src !== undefined) patch.src = input.src
+    if (input.format !== undefined) patch.format = input.format.toLowerCase()
 
     const doc = await Media.findByIdAndUpdate(mediaId, { $set: patch }, { returnDocument: 'after' }).lean<IMedia | null>()
     if (!doc) throw notFound('媒体不存在')

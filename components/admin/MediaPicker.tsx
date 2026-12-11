@@ -3,7 +3,7 @@
 import { UploadOutlined } from '@ant-design/icons'
 import { Button, Input, Modal, Pagination } from 'antd'
 import { useState } from 'react'
-import { MediaUploadModal } from '@/components/admin/MediaUploadModal'
+import { MediaCreateModal } from '@/components/admin/MediaCreateModal'
 import { MediaImage } from '@/components/common/MediaImage'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { Paginated } from '@/lib/shared/contracts/common'
@@ -142,10 +142,10 @@ export function MediaPicker({ open, multiple, onCancel, onConfirm }: MediaPicker
           </div>
         ) : null}
       </Modal>
-      <MediaUploadModal
+      <MediaCreateModal
         open={uploadOpen}
         onCancel={() => setUploadOpen(false)}
-        onUploaded={handleUploaded}
+        onCreated={handleUploaded}
       />
     </>
   )
