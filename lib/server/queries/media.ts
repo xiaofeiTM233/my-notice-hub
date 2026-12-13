@@ -22,9 +22,17 @@ const SORT_KEYS: Record<MediaSortField, string> = {
   format: 'format',
 }
 
-export async function listMedia(query: MediaQueryInput): Promise<Paginated<MediaDto>> {
+export async function listMedia(
+  query: MediaQueryInput,
+  excludedIds: string[] = [],
+): Promise<Paginated<MediaDto>> {
   await dbConnect()
   const filter: Record<string, unknown> = {}
+  const objectIds = excludedIds
+    .filter((id) => Types.ObjectId.isValid(id))
+    .map((id) => new Types.ObjectId(id))
+  // 只按文章显式引用屏蔽；正文内嵌图片由文章可见性单独保证
+  if (objectIds.length) filter._id = { $nin: objectIds }
   if (query.q) {
     // 搜索同时命中名称、作者与源地址；24 位十六进制串额外按 ObjectId 精确匹配
     const pattern = new RegExp(escapeRegExp(query.q), 'i')

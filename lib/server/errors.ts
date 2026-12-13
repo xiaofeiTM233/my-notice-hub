@@ -5,6 +5,7 @@ export type ApiErrorCode =
   | 'BAD_REQUEST'
   | 'VALIDATION_FAILED'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'RATE_LIMITED'
@@ -16,6 +17,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   BAD_REQUEST: 400,
   VALIDATION_FAILED: 422,
   UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
   RATE_LIMITED: 429,
@@ -48,6 +50,8 @@ export const badRequest = (message: string, details?: unknown) =>
 export const notFound = (message = '资源不存在') => new ApiError('NOT_FOUND', message)
 
 export const unauthorized = (message = '请先登录') => new ApiError('UNAUTHORIZED', message)
+
+export const forbidden = (message = '没有操作权限') => new ApiError('FORBIDDEN', message)
 
 export const conflict = (message: string, details?: unknown) =>
   new ApiError('CONFLICT', message, details)

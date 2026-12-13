@@ -1,6 +1,6 @@
 # my-notice-hub
 
-通知公告聚合站。访客可以浏览列表与详情，管理员在后台维护文章、导入数据、管理媒体与站点设置。
+通知公告聚合站。访客可以浏览列表与详情，管理员在后台维护文章、导入数据、管理媒体、站点设置与 API 密钥。
 
 前后端严格分离：页面只通过 `/api/**` 取数，后端是 Route Handlers + Mongoose，页面层不引用任何数据库模型。
 
@@ -10,7 +10,7 @@
 | :--- | :--- |
 | 框架 | Next.js 16（App Router / Turbopack / Cache Components）+ React 19 |
 | UI | Ant Design 6（中文包）+ Tailwind 4（仅布局工具类） |
-| 认证 | next-auth 5（Credentials + JWT，单管理员） |
+| 认证 | next-auth 5（Credentials + JWT，单管理员）+ API 密钥（只读/可写、频道范围） |
 | 数据 | MongoDB + Mongoose 9，Zod 合约 |
 | 状态 | Zustand（主题、侧栏、列表视图） |
 | 编辑器 | md-editor-rt（Markdown 编辑与预览） |

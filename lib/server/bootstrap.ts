@@ -5,6 +5,7 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
   DEFAULT_ALLOWED_FORMATS,
+  DEFAULT_CHANNEL_VISIBILITY,
   MEDIA_PROXY_DEFAULT_PREFIX,
   UPLOAD_MAX_BYTES,
 } from '@/lib/shared/constants'
@@ -48,6 +49,9 @@ async function createSetting(): Promise<ISetting> {
               baseUrl: '',
               pathPrefix: MEDIA_PROXY_DEFAULT_PREFIX,
             },
+          },
+          access: {
+            defaultChannelVisibility: DEFAULT_CHANNEL_VISIBILITY,
           },
         },
       },

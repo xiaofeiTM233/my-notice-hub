@@ -1,10 +1,11 @@
 // lib/server/queries/notice.ts
 import 'server-only'
-import { isValidObjectId, type QueryFilter } from 'mongoose'
+import { isValidObjectId, type PipelineStage, type QueryFilter } from 'mongoose'
 import dbConnect from '@/lib/db'
 import { Notice, type INotice } from '../models/notice'
 import { deriveSummary, toNoticeDetail, toNoticeSummary } from '../dto'
 import { notFound } from '../errors'
+import type { ChannelScope } from '../access'
 import type { Paginated } from '@/lib/shared/contracts/common'
 import type { NoticeInput, NoticeUpdateInput } from '@/lib/shared/contracts/notice'
 import type { NoticeQuery } from '@/lib/shared/notice-query'
@@ -22,14 +23,23 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function buildFilter(query: NoticeQuery): QueryFilter<INotice> {
+function buildFilter(query: NoticeQuery, channels: ChannelScope): QueryFilter<INotice> | null {
   const filter: QueryFilter<INotice> = {}
+
+  const requestedChannels =
+    channels === 'all'
+      ? query.channel
+      : query.channel.length
+        ? query.channel.filter((channel) => channels.includes(channel))
+        : channels
+  // 受限频道与用户筛选交集为空时提前返回，不再查库。
+  if (channels !== 'all' && requestedChannels.length === 0) return null
 
   if (query.q) {
     const pattern = new RegExp(escapeRegExp(query.q), 'i')
     filter.$or = [{ 'content.title': pattern }, { 'content.summary': pattern }]
   }
-  if (query.channel.length) filter['meta.channel'] = { $in: query.channel }
+  if (requestedChannels.length) filter['meta.channel'] = { $in: requestedChannels }
   if (query.priority.length) filter['meta.priority'] = { $in: query.priority }
   if (query.tag.length) filter['content.tags'] = { $all: query.tag }
   if (typeof query.from === 'number' || typeof query.to === 'number') {
@@ -42,9 +52,16 @@ function buildFilter(query: NoticeQuery): QueryFilter<INotice> {
   return filter
 }
 
-export async function listNotices(query: NoticeQuery, scope: Scope): Promise<Paginated<NoticeSummaryDto>> {
+export async function listNotices(
+  query: NoticeQuery,
+  scope: Scope,
+  channels: ChannelScope = 'all',
+): Promise<Paginated<NoticeSummaryDto>> {
   await dbConnect()
-  const filter = buildFilter(query)
+  const filter = buildFilter(query, channels)
+  if (!filter) {
+    return { items: [], total: 0, page: query.page, pageSize: query.pageSize }
+  }
   const sort: Record<string, 1 | -1> =
     query.sort === 'oldest' ? { 'meta.timestamp': 1 } : { 'meta.timestamp': -1 }
   // 列表不返回正文与互动数据，避免无意义的传输与内存占用。
@@ -70,10 +87,13 @@ export async function listNotices(query: NoticeQuery, scope: Scope): Promise<Pag
 async function findNeighbor(
   timestamp: number,
   direction: 'older' | 'newer',
+  channels: ChannelScope,
 ): Promise<{ id: string; title: string } | null> {
   const condition = direction === 'older' ? { $lt: timestamp } : { $gt: timestamp }
   const sort = direction === 'older' ? -1 : 1
-  const doc = await Notice.findOne({ 'meta.timestamp': condition }, { 'content.title': 1, 'meta.timestamp': 1 })
+  const filter: QueryFilter<INotice> = { 'meta.timestamp': condition }
+  if (channels !== 'all') filter['meta.channel'] = { $in: channels }
+  const doc = await Notice.findOne(filter, { 'content.title': 1, 'meta.timestamp': 1 })
     .sort({ 'meta.timestamp': sort as 1 | -1 })
     .lean<Pick<INotice, '_id' | 'content'> | null>()
 
@@ -97,38 +117,51 @@ async function loadAttachments(ids: string[]): Promise<NoticeAttachmentDto[]> {
     .map((doc) => ({ id: String(doc._id), name: doc.name ?? '', format: doc.format }))
 }
 
-export async function getNoticeDetail(id: string, scope: Scope): Promise<NoticeDetailResponse> {
+export async function getNoticeDetail(
+  id: string,
+  scope: Scope,
+  channels: ChannelScope = 'all',
+): Promise<NoticeDetailResponse> {
   await dbConnect()
   const doc = await Notice.findById(id).lean<INotice | null>()
   if (!doc) throw notFound('文章不存在')
+  if (channels !== 'all' && !channels.includes(doc.meta.channel)) {
+    throw notFound('文章不存在')
+  }
 
   const [prev, next, attachments] = await Promise.all([
-    findNeighbor(doc.meta.timestamp, 'older'),
-    findNeighbor(doc.meta.timestamp, 'newer'),
+    findNeighbor(doc.meta.timestamp, 'older', channels),
+    findNeighbor(doc.meta.timestamp, 'newer', channels),
     loadAttachments(doc.content.entities ?? []),
   ])
 
   return { ...toNoticeDetail(doc, scope), prev, next, attachments }
 }
 
-export async function getChannelStats(): Promise<ChannelStat[]> {
+export async function getChannelStats(channels: ChannelScope = 'all'): Promise<ChannelStat[]> {
   await dbConnect()
-  const rows = await Notice.aggregate<{ _id: string; count: number }>([
+  const pipeline: PipelineStage[] = []
+  if (channels !== 'all') pipeline.push({ $match: { 'meta.channel': { $in: channels } } })
+  pipeline.push(
     { $group: { _id: '$meta.channel', count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
     { $limit: 100 },
-  ])
+  )
+  const rows = await Notice.aggregate<{ _id: string; count: number }>(pipeline)
   return rows.map((row) => ({ channel: row._id, count: row.count }))
 }
 
-export async function getTagStats(limit = 60): Promise<TagStat[]> {
+export async function getTagStats(limit = 60, channels: ChannelScope = 'all'): Promise<TagStat[]> {
   await dbConnect()
-  const rows = await Notice.aggregate<{ _id: string; count: number }>([
+  const pipeline: PipelineStage[] = []
+  if (channels !== 'all') pipeline.push({ $match: { 'meta.channel': { $in: channels } } })
+  pipeline.push(
     { $unwind: '$content.tags' },
     { $group: { _id: '$content.tags', count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
     { $limit: limit },
-  ])
+  )
+  const rows = await Notice.aggregate<{ _id: string; count: number }>(pipeline)
   return rows.map((row) => ({ tag: row._id, count: row.count }))
 }
 
@@ -218,20 +251,22 @@ export interface MediaReference {
   title: string
 }
 
-export async function findMediaReferences(mediaId: string): Promise<MediaReference[]> {
+export async function findMediaReferences(
+  mediaId: string,
+  channels: ChannelScope = 'all',
+): Promise<MediaReference[]> {
   await dbConnect()
-  const docs = await Notice.find(
-    {
-      $or: [
-        { 'content.cover': mediaId },
-        { 'content.entities': mediaId },
-        { 'content.author.avatar': mediaId },
-        // 正文图片同样算引用，mediaId 仅十六进制，可安全用作正则
-        { 'content.body': { $regex: mediaId } },
-      ],
-    },
-    { 'content.title': 1 },
-  )
+  const filter: QueryFilter<INotice> = {
+    $or: [
+      { 'content.cover': mediaId },
+      { 'content.entities': mediaId },
+      { 'content.author.avatar': mediaId },
+      // 正文图片同样算引用，mediaId 仅十六进制，可安全用作正则
+      { 'content.body': { $regex: mediaId } },
+    ],
+  }
+  if (channels !== 'all') filter['meta.channel'] = { $in: channels }
+  const docs = await Notice.find(filter, { 'content.title': 1 })
     .limit(20)
     .lean<Pick<INotice, '_id' | 'content'>[]>()
 

@@ -24,6 +24,7 @@
 | `BAD_REQUEST` | 400 | 参数缺失、id 非法、JSON 不合法 |
 | `VALIDATION_FAILED` | 422 | Zod 校验失败，`details` 为 `{ path, message }[]` |
 | `UNAUTHORIZED` | 401 | 未登录、会话版本失效 |
+| `FORBIDDEN` | 403 | API 密钥权限不足或频道范围不允许 |
 | `NOT_FOUND` | 404 | 文章/媒体不存在 |
 | `CONFLICT` | 409 | 媒体被引用 |
 | `RATE_LIMITED` | 429 | 登录尝试超限 |
@@ -36,6 +37,15 @@
 - `POST /api/auth/callback/credentials`（Auth.js）→ JWT 会话，12 小时。
 - `proxy.ts` 拦截 `/admin/**` 与 `/api/admin/**`：页面未登录跳 `/admin/login?next=…`，接口返回 401 envelope。
 - 每个管理接口内部还会调用 `requireAdmin()`，校验 `session.sv === Setting.admin.sessionVersion`。
+- 公开接口与 `/api/mcp` 支持 API 密钥：请求头 `Authorization: Bearer <key>` 或 `X-API-Key: <key>`。密钥分只读/可写，可限定全部频道、仅公开频道或指定频道；明文只在创建时返回一次。
+
+### 频道可见性
+
+- 每个频道可单独设为 `public` 或 `restricted`，未配置时取 `Setting.access.defaultChannelVisibility`（默认 `public`）。
+- 匿名请求只能看到公开频道；`public` 模式的密钥同样如此，`custom` 模式的密钥额外可以看到指定频道。
+- `/api/notices`、`/api/notices/{id}`、`/api/channels`、`/api/tags`、`/api/media` 都按可见频道过滤，文章详情的前后篇也不会跳出可见范围。
+- `/api/media/{id}` 是共享资源直链，不做频道校验；`/api/media` 会隐藏仅被受限频道文章引用的媒体。
+- 管理后台会话不受频道限制。
 
 ## 列表查询参数
 
@@ -91,9 +101,14 @@
 | POST | `/api/admin/import/parse` | `multipart/form-data`：`adapter` + `file` → 预览；远程适配器可省略 `file` |
 | POST | `/api/admin/import/commit` | `{ jobId, channel?, duplicate: 'skip' \| 'overwrite' }` |
 | GET | `/api/admin/settings` | 脱敏后的设置 |
-| PATCH | `/api/admin/settings` | `{ admin?: { username }, media?: { type, maxUploadSize, allowedFormats, credentials, proxy?: { enabled, baseUrl, pathPrefix } } }` |
+| PATCH | `/api/admin/settings` | `{ admin?: { username }, media?: { type, maxUploadSize, allowedFormats, credentials, proxy?: { enabled, baseUrl, pathPrefix } }, access?: { defaultChannelVisibility } }` |
 | POST | `/api/admin/settings/password` | `{ currentPassword, newPassword }` |
 | POST | `/api/admin/settings/storage/test` | `{ type? }`，写入并读回 1×1 PNG |
+| GET | `/api/admin/access` | 权限总览：频道统计与策略、API 密钥列表 |
+| POST | `/api/admin/access/keys` | 新建 API 密钥，响应含仅此一次的明文 `key` |
+| PATCH | `/api/admin/access/keys/{id}` | 修改名称、权限、频道范围、启停与过期时间 |
+| DELETE | `/api/admin/access/keys/{id}` | 删除密钥，立即失效 |
+| PATCH | `/api/admin/access/channels` | `{ channel, visibility: 'public' \| 'restricted' \| null }`，`null` 恢复跟随默认 |
 
 ### 文章请求体
 

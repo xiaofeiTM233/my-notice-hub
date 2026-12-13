@@ -121,3 +121,36 @@ export const DEFAULT_ADMIN_PASSWORD = '114514'
 export const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60
 export const LOGIN_RATE_LIMIT = 5
 export const LOGIN_RATE_WINDOW_MS = 10 * 60 * 1000
+
+export const CHANNEL_VISIBILITIES = ['public', 'restricted'] as const
+export type ChannelVisibility = (typeof CHANNEL_VISIBILITIES)[number]
+
+export const CHANNEL_VISIBILITY_LABEL: Record<ChannelVisibility, string> = {
+  public: '公开',
+  restricted: '受限',
+}
+
+// 未单独配置的频道沿用该默认值，默认公开保持公开站点原有行为。
+export const DEFAULT_CHANNEL_VISIBILITY: ChannelVisibility = 'public'
+
+export const API_KEY_PERMISSIONS = ['read', 'write'] as const
+export type ApiKeyPermission = (typeof API_KEY_PERMISSIONS)[number]
+
+export const API_KEY_PERMISSION_LABEL: Record<ApiKeyPermission, string> = {
+  read: '只读',
+  write: '可写',
+}
+
+export const API_KEY_CHANNEL_MODES = ['all', 'public', 'custom'] as const
+export type ApiKeyChannelMode = (typeof API_KEY_CHANNEL_MODES)[number]
+
+export const API_KEY_CHANNEL_MODE_LABEL: Record<ApiKeyChannelMode, string> = {
+  all: '全部频道',
+  public: '仅公开频道',
+  custom: '指定频道',
+}
+
+export const API_KEY_PREFIX = 'nhk_'
+// 最近使用时间写入有节流，避免每个请求都产生一次写库。
+export const API_KEY_LAST_USED_INTERVAL_SECONDS = 60
+export const CHANNEL_ACCESS_CACHE_TTL_MS = 30_000

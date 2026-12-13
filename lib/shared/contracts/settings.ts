@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import {
   AUTO_IMPORT_MAX_LIMIT,
+  CHANNEL_VISIBILITIES,
   MEDIA_TYPES,
   UPLOAD_MAX_BYTES,
 } from '@/lib/shared/constants'
@@ -33,6 +34,11 @@ export const settingsPatchSchema = z.object({
       adapters: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
       limit: z.number().int().min(1).max(AUTO_IMPORT_MAX_LIMIT).optional(),
       duplicate: z.enum(['skip', 'overwrite']).optional(),
+    })
+    .optional(),
+  access: z
+    .object({
+      defaultChannelVisibility: z.enum(CHANNEL_VISIBILITIES).optional(),
     })
     .optional(),
 })

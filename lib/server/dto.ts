@@ -2,11 +2,13 @@
 import 'server-only'
 import sanitizeHtml from 'sanitize-html'
 import type { ISetting, SettingAutoImport, SettingMedia } from './models/setting'
-import { AUTO_IMPORT_DEFAULT_LIMIT } from '@/lib/shared/constants'
+import type { IApiKey } from './models/api-key'
+import { AUTO_IMPORT_DEFAULT_LIMIT, DEFAULT_CHANNEL_VISIBILITY } from '@/lib/shared/constants'
 import { resolveMediaProxyConfig } from '@/lib/shared/media-proxy'
 import type { INotice } from './models/notice'
 import type { IMedia } from './models/media'
 import type {
+  ApiKeyDto,
   AutoImportSettingDto,
   MediaDto,
   NoticeAuthorDto,
@@ -172,6 +174,25 @@ export function toSettingDto(setting: ISetting): SettingDto {
       },
     },
     autoImport: toAutoImportDto(setting.autoImport),
+    access: {
+      defaultChannelVisibility:
+        setting.access?.defaultChannelVisibility ?? DEFAULT_CHANNEL_VISIBILITY,
+    },
+  }
+}
+
+export function toApiKeyDto(doc: IApiKey): ApiKeyDto {
+  return {
+    id: String(doc._id),
+    name: doc.name,
+    prefix: doc.prefix,
+    permission: doc.permission,
+    channelMode: doc.channelMode,
+    channels: doc.channels ?? [],
+    enabled: doc.enabled,
+    expiresAt: doc.expiresAt ?? null,
+    lastUsedAt: doc.lastUsedAt ?? null,
+    createdAt: doc.createdAt,
   }
 }
 

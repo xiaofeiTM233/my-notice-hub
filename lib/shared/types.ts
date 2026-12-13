@@ -1,5 +1,11 @@
 // lib/shared/types.ts
-import type { MediaType, NoticePriority } from './constants'
+import type {
+  ApiKeyChannelMode,
+  ApiKeyPermission,
+  ChannelVisibility,
+  MediaType,
+  NoticePriority,
+} from './constants'
 
 export interface NoticeAuthorDto {
   name?: string
@@ -105,6 +111,41 @@ export interface SettingDto {
     }
   }
   autoImport: AutoImportSettingDto
+  access: {
+    defaultChannelVisibility: ChannelVisibility
+  }
+}
+
+export interface ChannelAccessDto {
+  channel: string
+  count: number
+  visibility: ChannelVisibility
+  // inherited 表示没有显式策略，可见性来自站点默认值。
+  inherited: boolean
+}
+
+export interface ApiKeyDto {
+  id: string
+  name: string
+  prefix: string
+  permission: ApiKeyPermission
+  channelMode: ApiKeyChannelMode
+  channels: string[]
+  enabled: boolean
+  expiresAt: number | null
+  lastUsedAt: number | null
+  createdAt: number
+}
+
+export interface ApiKeySecretDto extends ApiKeyDto {
+  // 明文密钥只在创建时返回一次。
+  key: string
+}
+
+export interface AccessOverviewDto {
+  defaultVisibility: ChannelVisibility
+  channels: ChannelAccessDto[]
+  apiKeys: ApiKeyDto[]
 }
 
 export type SiteImageMode = 'next' | 'cacher'

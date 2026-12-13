@@ -1,6 +1,7 @@
 // app/api/mcp/route.ts
 import { NextResponse } from 'next/server'
 import { callTool, toolListPayload } from '@/lib/server/mcp/tools'
+import { resolveAccess } from '@/lib/server/access'
 
 const PROTOCOL_VERSION = '2025-06-18'
 const SERVER_INFO = { name: 'notice-hub', version: '1.0.0' }
@@ -36,7 +37,10 @@ async function dispatch(message: JsonRpcRequest, request: Request): Promise<Json
   }
   if (message.method === 'notifications/initialized') return null
   if (message.method === 'ping') return { jsonrpc: '2.0', id, result: {} }
-  if (message.method === 'tools/list') return { jsonrpc: '2.0', id, result: toolListPayload() }
+  if (message.method === 'tools/list') {
+    const access = await resolveAccess(request)
+    return { jsonrpc: '2.0', id, result: toolListPayload(access) }
+  }
   if (message.method === 'tools/call') {
     if (isNotification) return null
     const params = message.params ?? {}

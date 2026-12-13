@@ -10,6 +10,8 @@
 | `media` | `media.ts` | 媒体（图片、附件） |
 | `settings` | `setting.ts` | 单例配置（管理员密码、存储配置） |
 | `import_jobs` | `import-job.ts` | 导入暂存（过程数据，2 小时 TTL） |
+| `api_keys` | `api-key.ts` | API 密钥（只存摘要，明文只在创建时返回） |
+| `channel_policies` | `channel-policy.ts` | 频道可见性覆盖策略 |
 
 ## notices
 
@@ -75,8 +77,35 @@
 | `autoImport.limit` | number | 单次每来源最多处理条数，默认 30，上限 200 |
 | `autoImport.duplicate` | enum | `skip / overwrite`，默认 `skip` |
 | `autoImport.lockAt` | number | 运行锁时间戳，5 分钟 TTL，仅用于防止定时与手动并发 |
+| `access.defaultChannelVisibility` | enum | 未单独配置频道的默认可见性，`public / restricted`，默认 `public` |
 
 初始化：首次登录请求发现文档缺失时由 `lib/server/bootstrap.ts` 的 `ensureSetting()` 写入该文档。默认密码在 `lib/shared/constants.ts` 的 `DEFAULT_ADMIN_PASSWORD`，可用环境变量 `ADMIN_INIT_PASSWORD` 覆盖；已有文档时不会覆盖密码。**首次登录后请立即在「设置 → 账号」修改。**
+
+## api_keys
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `name` | string | 展示名，≤ 60 字 |
+| `prefix` | string | 密钥前 12 位，仅用于列表展示 |
+| `hash` | string | 明文密钥的 SHA-256 摘要，唯一索引 |
+| `permission` | enum | `read / write`，只读密钥不能调用写工具 |
+| `channelMode` | enum | `all / public / custom` |
+| `channels` | string[] | `custom` 模式下的频道白名单 |
+| `enabled` | boolean | 停用后立即失效，默认 `true` |
+| `expiresAt` | number | 秒；缺省表示永不过期 |
+| `lastUsedAt` | number | 最近使用时间，写入有 60 秒节流 |
+| `createdAt` / `updatedAt` | number | 秒 |
+
+明文密钥格式 `nhk_<base64url>`，不落库；原始密钥只在创建响应里返回一次。
+
+## channel_policies
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `channel` | string | 频道名，唯一索引 |
+| `visibility` | enum | `public / restricted` |
+
+未命中策略的频道回落到 `settings.access.defaultChannelVisibility`。
 
 ## import_jobs
 

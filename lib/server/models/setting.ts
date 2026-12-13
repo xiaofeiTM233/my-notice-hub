@@ -2,8 +2,11 @@
 import { Schema, model, models, type Model } from 'mongoose'
 import {
   AUTO_IMPORT_DEFAULT_LIMIT,
+  CHANNEL_VISIBILITIES,
+  DEFAULT_CHANNEL_VISIBILITY,
   MEDIA_PROXY_DEFAULT_PREFIX,
   MEDIA_TYPES,
+  type ChannelVisibility,
   type MediaType,
 } from '@/lib/shared/constants'
 
@@ -50,11 +53,16 @@ export interface SettingAutoImport {
   lockAt?: number
 }
 
+export interface SettingAccess {
+  defaultChannelVisibility: ChannelVisibility
+}
+
 export interface ISetting {
   _id: string
   admin: SettingAdmin
   media: SettingMedia
   autoImport: SettingAutoImport
+  access: SettingAccess
 }
 
 const adminSchema = new Schema<SettingAdmin>(
@@ -118,12 +126,25 @@ const autoImportSchema = new Schema<SettingAutoImport>(
   { _id: false },
 )
 
+const accessSchema = new Schema<SettingAccess>(
+  {
+    defaultChannelVisibility: {
+      type: String,
+      enum: CHANNEL_VISIBILITIES,
+      required: true,
+      default: DEFAULT_CHANNEL_VISIBILITY,
+    },
+  },
+  { _id: false },
+)
+
 const settingSchema = new Schema<ISetting>(
   {
     _id: { type: String, default: 'singleton' },
     admin: { type: adminSchema, required: true },
     media: { type: mediaSchema, required: true },
     autoImport: { type: autoImportSchema, required: true, default: () => ({}) },
+    access: { type: accessSchema, required: true, default: () => ({}) },
   },
   { versionKey: false },
 )

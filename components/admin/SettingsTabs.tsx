@@ -16,6 +16,7 @@ import { signOut } from 'next-auth/react'
 import { useState } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { AccessSettings } from '@/components/admin/AccessSettings'
 import { AutoImportSettings } from '@/components/admin/AutoImportSettings'
 import { useSiteConfig } from '@/components/providers/SiteConfigProvider'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -417,6 +418,16 @@ function SettingsContent({ data, refresh }: { data: SettingDto; refresh: () => v
             key: 'auto-import',
             label: '自动导入',
             children: <AutoImportSettings autoImport={data.autoImport} onSaved={refresh} />,
+          },
+          {
+            key: 'access',
+            label: '访问控制',
+            children: (
+              <AccessSettings
+                defaultVisibility={data.access.defaultChannelVisibility}
+                onSaved={refresh}
+              />
+            ),
           },
         ]}
       />

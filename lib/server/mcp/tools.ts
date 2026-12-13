@@ -2,8 +2,16 @@
 import 'server-only'
 import { encode } from 'next-auth/jwt'
 import dbConnect from '@/lib/db'
-import { badRequest } from '@/lib/server/errors'
-import { requireAdmin } from '@/lib/server/guard'
+import { badRequest, forbidden, unauthorized } from '@/lib/server/errors'
+import {
+  assertChannelAccess,
+  assertNoticeAccess,
+  clearChannelAccessCache,
+  hiddenMediaIds,
+  resolveAccess,
+  resolveVisibleChannels,
+  type AccessPrincipal,
+} from '@/lib/server/access'
 import { verifyPassword, hashPassword } from '@/lib/server/auth-password'
 import { getSetting, clearSettingCache } from '@/lib/server/setting-store'
 import { rateLimit, resetRateLimit } from '@/lib/server/rate-limit'
@@ -54,10 +62,24 @@ export interface McpTool {
   description: string
   inputSchema: Record<string, unknown>
   readOnly: boolean
-  // login 是唯一允许在未登录时调用的工具，其余工具都要求管理员会话 Cookie。
+  // login 是唯一允许在未登录时调用的工具，其余工具都要求管理员会话或 API 密钥。
   public: boolean
-  handler: (args: Record<string, unknown>, request: Request) => Promise<unknown>
+  handler: (
+    args: Record<string, unknown>,
+    request: Request,
+    access: AccessPrincipal | null,
+  ) => Promise<unknown>
 }
+
+// 导入与站点设置属于管理员操作，API 密钥一律不可调用。
+const ADMIN_ONLY_TOOLS = new Set([
+  'get_settings',
+  'update_settings',
+  'change_password',
+  'list_import_adapters',
+  'import_parse',
+  'import_commit',
+])
 
 function text(value: unknown, isError = false): McpToolResult {
   const payload = { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] }
@@ -67,6 +89,11 @@ function text(value: unknown, isError = false): McpToolResult {
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return String(error)
+}
+
+function requirePrincipal(access: AccessPrincipal | null): AccessPrincipal {
+  if (!access || access.kind === 'anonymous') throw unauthorized()
+  return access
 }
 
 function asRecord(value: unknown, field: string): Record<string, unknown> {
@@ -125,7 +152,7 @@ export const MCP_TOOLS: McpTool[] = [
   {
     name: 'login',
     description:
-      '用管理员账号密码登录，返回可直接使用的 Auth.js 会话 Cookie。本工具无需 Cookie，其余工具都必须带 Cookie。把返回的 cookie 字段原样作为请求头 Cookie 传给 /api/mcp 即可。会话有效期 12 小时，改密后立即失效。',
+      '用管理员账号密码登录，返回可直接使用的 Auth.js 会话 Cookie。也可改用 API 密钥：在请求头携带 Authorization: Bearer <密钥> 或 X-API-Key: <密钥>。把返回的 cookie 字段原样作为请求头 Cookie 传给 /api/mcp 即可。会话有效期 12 小时，改密后立即失效。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -187,13 +214,18 @@ export const MCP_TOOLS: McpTool[] = [
   },
   {
     name: 'whoami',
-    description: '校验当前会话是否有效，返回当前登录的管理员用户名。适合调用其他工具前先确认登录状态。',
+    description: '校验当前凭证是否有效，返回调用者身份。支持管理员会话 Cookie 与 API 密钥，适合调用其他工具前先确认权限。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     readOnly: true,
     public: false,
-    handler: async () => {
-      const session = await requireAdmin()
-      return { username: session.user?.name ?? 'admin', authenticated: true }
+    handler: async (_args, _request, access) => {
+      const principal = requirePrincipal(access)
+      return {
+        username: principal.name,
+        authenticated: true,
+        kind: principal.kind,
+        write: principal.write,
+      }
     },
   },
   {
@@ -229,7 +261,10 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: true,
     public: false,
-    handler: async (args) => listNotices(noticeQueryFromArgs(args), 'admin'),
+    handler: async (args, _request, access) => {
+      const channels = await resolveVisibleChannels(requirePrincipal(access))
+      return listNotices(noticeQueryFromArgs(args), 'admin', channels)
+    },
   },
   {
     name: 'get_notice',
@@ -244,7 +279,10 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: true,
     public: false,
-    handler: async (args) => getNoticeDetail(await resolveNotice(String(args.idOrTitle ?? '')), 'admin'),
+    handler: async (args, _request, access) => {
+      const channels = await resolveVisibleChannels(requirePrincipal(access))
+      return getNoticeDetail(await resolveNotice(String(args.idOrTitle ?? '')), 'admin', channels)
+    },
   },
   {
     name: 'create_notice',
@@ -277,8 +315,9 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: false,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
       const input = noticeInputSchema.parse(args)
+      await assertChannelAccess(requirePrincipal(access), input.channel)
       const doc = await createNotice(input)
       return toNoticeDetail(doc, 'admin')
     },
@@ -315,9 +354,12 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: false,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const principal = requirePrincipal(access)
       const id = await resolveNotice(String(args.idOrTitle ?? ''))
       const patch = noticeUpdateSchema.parse(asRecord(args.patch, 'patch'))
+      await assertNoticeAccess(id, principal)
+      if (patch.channel !== undefined) await assertChannelAccess(principal, patch.channel)
       const doc = await updateNotice(id, patch)
       return toNoticeDetail(doc, 'admin')
     },
@@ -335,8 +377,10 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: false,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const principal = requirePrincipal(access)
       const id = await resolveNotice(String(args.idOrTitle ?? ''))
+      await assertNoticeAccess(id, principal)
       await deleteNotice(id)
       return { deleted: true, id }
     },
@@ -358,10 +402,12 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: false,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const principal = requirePrincipal(access)
       const ids = Array.isArray(args.ids) ? args.ids.map((id) => String(id)) : []
       if (ids.length === 0) throw badRequest('ids 不能为空')
       if (ids.length > 100) throw badRequest('一次最多删除 100 篇')
+      for (const id of ids) await assertNoticeAccess(id, principal)
       const deleted = await deleteNotices(ids)
       return { deleted }
     },
@@ -372,7 +418,10 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     readOnly: true,
     public: false,
-    handler: async () => ({ items: await getChannelStats() }),
+    handler: async (_args, _request, access) => {
+      const channels = await resolveVisibleChannels(requirePrincipal(access))
+      return { items: await getChannelStats(channels) }
+    },
   },
   {
     name: 'list_tags',
@@ -386,10 +435,11 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: true,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
       const raw = Number(args.limit ?? 60)
       const limit = Number.isInteger(raw) && raw > 0 ? Math.min(raw, 100) : 60
-      return { items: await getTagStats(limit) }
+      const channels = await resolveVisibleChannels(requirePrincipal(access))
+      return { items: await getTagStats(limit, channels) }
     },
   },
   {
@@ -412,7 +462,8 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: true,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const channels = await resolveVisibleChannels(requirePrincipal(access))
       const page = Number(args.page ?? 1)
       const pageSize = Number(args.pageSize ?? 24)
       const safePage = Number.isInteger(page) && page > 0 ? page : 1
@@ -420,6 +471,8 @@ export const MCP_TOOLS: McpTool[] = [
 
       await dbConnect()
       const filter: Record<string, unknown> = {}
+      const hidden = await hiddenMediaIds(channels)
+      if (hidden.length) filter._id = { $nin: hidden }
       if (args.q) filter.name = new RegExp(String(args.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
       if (args.type) filter.type = String(args.type)
       if (args.format) filter.format = String(args.format)
@@ -452,13 +505,15 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: true,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const principal = requirePrincipal(access)
+      const channels = await resolveVisibleChannels(principal)
       const id = String(args.id ?? '').trim()
       if (!/^[0-9a-fA-F]{24}$/.test(id)) throw badRequest('媒体 id 格式不正确')
       await dbConnect()
       const doc = await Media.findById(id).lean<IMedia | null>()
       if (!doc) throw badRequest('媒体不存在')
-      return { ...toMediaDto(doc), references: await findMediaReferences(id) }
+      return { ...toMediaDto(doc), references: await findMediaReferences(id, channels) }
     },
   },
   {
@@ -550,7 +605,9 @@ export const MCP_TOOLS: McpTool[] = [
     },
     readOnly: false,
     public: false,
-    handler: async (args) => {
+    handler: async (args, _request, access) => {
+      const principal = requirePrincipal(access)
+      const channels = await resolveVisibleChannels(principal)
       const id = String(args.id ?? '').trim()
       if (!/^[0-9a-fA-F]{24}$/.test(id)) throw badRequest('媒体 id 格式不正确')
       const force = args.force === true
@@ -560,11 +617,22 @@ export const MCP_TOOLS: McpTool[] = [
       if (!media) throw badRequest('媒体不存在')
 
       if (!force) {
-        const references = await findMediaReferences(id)
+        const references = await findMediaReferences(id, channels)
         if (references.length > 0) {
           throw badRequest(
             `媒体被 ${references.length} 篇文章引用：${references.map((item) => item.title).join('、')}。确认要删请传 force: true`,
           )
+        }
+      }
+
+      // 受限密钥即使强制删除也不能影响其他频道的引用
+      if (principal.kind === 'apiKey') {
+        const allReferences = await findMediaReferences(id, 'all')
+        const visibleIds = new Set(
+          (await findMediaReferences(id, channels)).map((reference) => reference.id),
+        )
+        if (allReferences.some((reference) => !visibleIds.has(reference.id))) {
+          throw forbidden('该媒体仍被其他频道的文章引用')
         }
       }
 
@@ -748,6 +816,17 @@ export const MCP_TOOLS: McpTool[] = [
           },
           description: '媒体存储设置',
         },
+        access: {
+          type: 'object',
+          properties: {
+            defaultChannelVisibility: {
+              type: 'string',
+              enum: ['public', 'restricted'],
+              description: '未单独配置的频道默认可见性',
+            },
+          },
+          description: '访问控制设置',
+        },
       },
       additionalProperties: false,
     },
@@ -759,6 +838,9 @@ export const MCP_TOOLS: McpTool[] = [
       const unset: Record<string, unknown> = {}
 
       if (patch.admin?.username !== undefined) set['admin.username'] = patch.admin.username
+      if (patch.access?.defaultChannelVisibility !== undefined) {
+        set['access.defaultChannelVisibility'] = patch.access.defaultChannelVisibility
+      }
       if (patch.media?.type !== undefined) set['media.type'] = patch.media.type
       if (patch.media?.maxUploadSize !== undefined) set['media.maxUploadSize'] = patch.media.maxUploadSize
       if (patch.media?.allowedFormats !== undefined) {
@@ -784,6 +866,7 @@ export const MCP_TOOLS: McpTool[] = [
           },
         )
         clearSettingCache()
+        clearChannelAccessCache()
       }
 
       return toSettingDto(await getSetting())
@@ -835,28 +918,54 @@ export function findTool(name: string): McpTool | undefined {
   return MCP_TOOLS.find((tool) => tool.name === name)
 }
 
-export async function callTool(name: string, args: Record<string, unknown>, request: Request): Promise<McpToolResult> {
+export async function callTool(
+  name: string,
+  args: Record<string, unknown>,
+  request: Request,
+): Promise<McpToolResult> {
   const tool = findTool(name)
   if (!tool) return text({ error: `未知工具 ${name}` }, true)
 
+  let access: AccessPrincipal | null = null
   if (!tool.public) {
-    try {
-      await requireAdmin()
-    } catch (error) {
-      return text({ error: `未登录或会话已失效：${errorMessage(error)}。请先调用 login 工具获取 Cookie` }, true)
+    access = await resolveAccess(request)
+    if (access.kind === 'anonymous') {
+      return text(
+        {
+          error:
+            '未登录或 API 密钥无效。请调用 login 获取 Cookie，或携带请求头 Authorization: Bearer <API 密钥> 后重试',
+        },
+        true,
+      )
+    }
+    if (access.kind === 'apiKey') {
+      if (ADMIN_ONLY_TOOLS.has(tool.name)) {
+        return text({ error: `工具 ${tool.name} 仅限管理员会话调用` }, true)
+      }
+      if (!tool.readOnly && !access.write) {
+        return text({ error: '当前 API 密钥为只读，不能调用写操作工具' }, true)
+      }
     }
   }
 
   try {
-    return text(await tool.handler(args, request))
+    return text(await tool.handler(args, request, access))
   } catch (error) {
     return text({ error: errorMessage(error) }, true)
   }
 }
 
-export function toolListPayload(): { tools: unknown[] } {
+export function toolListPayload(access?: AccessPrincipal | null): { tools: unknown[] } {
+  const tools = MCP_TOOLS.filter((tool) => {
+    if (!access) return tool.public
+    if (access.kind === 'admin') return true
+    if (access.kind === 'anonymous') return tool.public
+    if (ADMIN_ONLY_TOOLS.has(tool.name)) return false
+    return tool.readOnly || access.write
+  })
+
   return {
-    tools: MCP_TOOLS.map((tool) => ({
+    tools: tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
       inputSchema: tool.inputSchema,

@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import { withApi } from '@/lib/server/respond'
 import { readJson } from '@/lib/server/params'
 import { requireAdmin } from '@/lib/server/guard'
+import { clearChannelAccessCache } from '@/lib/server/access'
 import { badRequest } from '@/lib/server/errors'
 import { settingsPatchSchema } from '@/lib/shared/contracts/settings'
 import { importAdapters } from '@/lib/server/import/registry'
@@ -79,6 +80,10 @@ export const PATCH = withApi(async (request: NextRequest) => {
     set['autoImport.duplicate'] = patch.autoImport.duplicate
   }
 
+  if (patch.access?.defaultChannelVisibility !== undefined) {
+    set['access.defaultChannelVisibility'] = patch.access.defaultChannelVisibility
+  }
+
   if (Object.keys(set).length > 0 || Object.keys(unset).length > 0) {
     await dbConnect()
     await Setting.updateOne(
@@ -89,6 +94,7 @@ export const PATCH = withApi(async (request: NextRequest) => {
       },
     )
     clearSettingCache()
+    clearChannelAccessCache()
   }
 
   return toSettingDto(await getSetting())

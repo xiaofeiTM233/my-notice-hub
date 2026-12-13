@@ -5,6 +5,7 @@ import {
   FolderOpenOutlined,
   HomeOutlined,
   ImportOutlined,
+  KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -25,6 +26,7 @@ const MENU_ITEMS = [
   { key: '/admin/notices/new', icon: <PlusOutlined />, label: '新建文章' },
   { key: '/admin/import', icon: <ImportOutlined />, label: '批量导入' },
   { key: '/admin/media', icon: <FolderOpenOutlined />, label: '媒体库' },
+  { key: '/admin/access', icon: <KeyOutlined />, label: '权限管理' },
   { key: '/admin/settings', icon: <SettingOutlined />, label: '设置' },
 ]
 
@@ -33,6 +35,7 @@ function resolveSelectedKey(pathname: string): string {
   if (pathname.startsWith('/admin/notices')) return '/admin/notices'
   if (pathname.startsWith('/admin/import')) return '/admin/import'
   if (pathname.startsWith('/admin/media')) return '/admin/media'
+  if (pathname.startsWith('/admin/access')) return '/admin/access'
   if (pathname.startsWith('/admin/settings')) return '/admin/settings'
   return '/admin/notices'
 }
@@ -48,6 +51,7 @@ function breadcrumbItems(pathname: string) {
   } else if (pathname.startsWith('/admin/notices')) items.push({ title: '文章列表' })
   else if (pathname.startsWith('/admin/import')) items.push({ title: '批量导入' })
   else if (pathname.startsWith('/admin/media')) items.push({ title: '媒体库' })
+  else if (pathname.startsWith('/admin/access')) items.push({ title: '权限管理' })
   else if (pathname.startsWith('/admin/settings')) items.push({ title: '设置' })
 
   return items
