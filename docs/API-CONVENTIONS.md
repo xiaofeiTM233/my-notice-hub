@@ -97,6 +97,10 @@
 | POST | `/api/admin/media` | `multipart/form-data`，字段 `file`、可选 `name` / `author`；同内容复用已有媒体并回 `deduped: true` |
 | PATCH | `/api/admin/media/{id}` | `{ name?, author? }` |
 | DELETE | `/api/admin/media/{id}` | `?force=1` 忽略引用检查 |
+| GET | `/api/admin/media/formats` | 媒体库中已出现的格式列表，去重升序 |
+| GET | `/api/admin/media/unused` | 扫描未被任何公告引用的媒体 |
+| DELETE | `/api/admin/media/unused` | `{ ids: string[] }`，单批最多 500，逐条复查引用 |
+| POST | `/api/admin/media/upload` | `multipart/form-data`，字段 `file`；只返回存储位置与元信息，不创建媒体记录 |
 | GET | `/api/admin/import/adapters` | 已注册适配器：`zmd`（聚合接口）、`zmd-web`（官网公告）、`gamekee-ba`（蔚蓝档案活动） |
 | POST | `/api/admin/import/parse` | `multipart/form-data`：`adapter` + `file` → 预览；远程适配器可省略 `file` |
 | POST | `/api/admin/import/commit` | `{ jobId, channel?, duplicate: 'skip' \| 'overwrite' }` |
