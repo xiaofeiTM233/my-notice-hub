@@ -31,9 +31,9 @@
 
 ## 每日自动导入
 
-后台「设置 → 自动导入」选择远程适配器、单次条数与判重方式后开启，线上由根目录 `vercel.json` 的 cron 每天 01:00 UTC（北京时间 09:00）调用 `/api/cron/import`；Hobby 套餐按小时精度执行，实际触发落在该小时内。配置 `CRON_SECRET` 后接口只认 `Authorization: Bearer $CRON_SECRET`（Vercel 会自动带上）；未配置时使用进程内随机密钥，并放行带 `vercel-cron/1.0` 与 `x-vercel-cron-schedule` 头的请求，零配置也能运行。
+后台「设置 → 导入配置」按来源分别设置定时开关、单次上限、跳过已收录与重复处理后开启，线上由根目录 `vercel.json` 的 cron 每天 01:00 UTC（北京时间 09:00）调用 `/api/cron/import`；Hobby 套餐按小时精度执行，实际触发落在该小时内。配置 `CRON_SECRET` 后接口只认 `Authorization: Bearer $CRON_SECRET`（Vercel 会自动带上）；未配置时使用进程内随机密钥，并放行带 `vercel-cron/1.0` 与 `x-vercel-cron-schedule` 头的请求，零配置也能运行。
 
-单次只抓未入库来源标识（`extra.source + extra.cid`）的最近 N 条，剩余部分顺延到下一次；首次补齐历史仍用 `npm run import:zmd-archive` 或 `npm run import:gamekee-ba -- --limit 999`。运行期间写 `autoImport.lockAt` 做 5 分钟并发锁，定时与后台「立即运行」不会同时写库。自动导入不保存运行历史，结果只在手动运行的响应里返回。
+单次只抓未入库来源标识（`extra.source + extra.cid`）的最近 N 条，剩余部分顺延到下一次；首次补齐历史仍用 `npm run import:zmd-archive` 或 `npm run import:gamekee-ba -- --limit 999`。运行期间写 `autoImport.lockAt` 做 5 分钟并发锁，定时与后台手动导入不会同时写库。最近一次执行结果写入 `autoImport.lastRun`，在设置页「导入执行 → 最近执行」展示。
 
 本地验证：配置 `CRON_SECRET=dev-secret` 后执行 `curl -H "Authorization: Bearer dev-secret" http://127.0.0.1:3000/api/cron/import`，未启用自动导入时应返回 `ran: false`。
 
@@ -91,7 +91,7 @@ npm run dev
 ## Vercel 部署要点
 
 1. 项目环境变量配置 `MONGODB_URI`、`AUTH_SECRET`；`AUTH_URL` 可留空。
-2. 建议配置 `CRON_SECRET` 作为定时导入密钥；未配置时 `/api/cron/import` 按 Vercel Cron 标记放行，并在「设置 → 自动导入」选择来源后开启开关。
+2. 建议配置 `CRON_SECRET` 作为定时导入密钥；未配置时 `/api/cron/import` 按 Vercel Cron 标记放行，并在「设置 → 导入配置」启用来源后开启开关。
 3. Atlas 网络访问需允许 Vercel 出口，通常加 `0.0.0.0/0` 并按数据库用户密码约束。
 4. 单例设置由线上环境第一次登录请求自动创建，确保部署环境已配置 `ADMIN_INIT_PASSWORD`，否则会落到默认密码。
 5. 函数实例无状态：导入暂存已落库，登录限流为实例内存级弱限流。

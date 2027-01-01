@@ -1,14 +1,13 @@
 // lib/server/import/run.ts
-// lib/server/import/run.ts
 import 'server-only'
 import dbConnect from '@/lib/db'
 import { badRequest, conflict } from '@/lib/server/errors'
-import { Setting, type SettingAutoImport } from '@/lib/server/models/setting'
+import { Setting, type SettingAutoImportSource } from '@/lib/server/models/setting'
 import { Notice } from '@/lib/server/models/notice'
 import { clearSettingCache, getSetting } from '@/lib/server/setting-store'
-import { AUTO_IMPORT_DEFAULT_LIMIT, AUTO_IMPORT_MAX_LIMIT } from '@/lib/shared/constants'
+import { clampImportLimit, resolveAutoImportSources, resolveSourceConfig } from './config'
 import { commitPayload } from './commit'
-import { importAdapters } from './registry'
+import { importAdapters, type ImportAdapter } from './registry'
 
 // 锁只防并发，不记录历史；进程异常时最多阻塞这么久
 const RUN_LOCK_MS = 5 * 60 * 1000
@@ -17,6 +16,7 @@ export interface ImportRunAdapterReport {
   adapter: string
   label: string
   inserted: number
+  updated: number
   skipped: number
   failed: number
   error?: string
@@ -28,14 +28,13 @@ export interface ImportRunReport {
   adapters: ImportRunAdapterReport[]
 }
 
-// 老库文档没有 autoImport 字段，统一在读取处补默认值
-function resolveConfig(value?: SettingAutoImport): SettingAutoImport {
-  return {
-    enabled: value?.enabled ?? false,
-    adapters: value?.adapters ?? [],
-    limit: Math.min(Math.max(value?.limit ?? AUTO_IMPORT_DEFAULT_LIMIT, 1), AUTO_IMPORT_MAX_LIMIT),
-    duplicate: value?.duplicate ?? 'skip',
-  }
+export interface RunAutoImportOptions {
+  // force 为 true 时忽略全局 enabled 开关，便于手动验证
+  force?: boolean
+  // 指定单个远程来源时只执行该来源，可临时覆盖配置
+  adapterId?: string
+  overrides?: Partial<Pick<SettingAutoImportSource, 'limit' | 'skipExisting' | 'duplicate'>>
+  trigger?: 'cron' | 'manual'
 }
 
 async function acquireLock(): Promise<boolean> {
@@ -68,33 +67,80 @@ async function loadExistingCids(adapterId: string): Promise<string[]> {
   return cids
 }
 
-// 执行一次自动导入，定时路由与后台「立即运行」共用
-// force 为 true 时忽略 enabled 开关，便于配置后先手动验证
-export async function runAutoImport(options?: { force?: boolean }): Promise<ImportRunReport> {
-  const setting = await getSetting()
-  const config = resolveConfig(setting.autoImport)
-
-  if (!config.enabled && !options?.force) {
-    return { ran: false, adapters: [] }
-  }
-
-  const selected = importAdapters.filter(
-    (adapter) => adapter.remote && config.adapters.includes(adapter.id),
+export async function recordImportLastRun(
+  trigger: 'cron' | 'manual',
+  report: { inserted: number; updated: number; skipped: number; failed: number },
+): Promise<void> {
+  await dbConnect()
+  await Setting.updateOne(
+    { _id: 'singleton' },
+    {
+      $set: {
+        'autoImport.lastRun': {
+          at: Math.floor(Date.now() / 1000),
+          trigger,
+          inserted: report.inserted,
+          updated: report.updated,
+          skipped: report.skipped,
+          failed: report.failed,
+        },
+      },
+    },
   )
-  if (selected.length === 0) throw badRequest('尚未在设置中选择可自动导入的来源')
+  clearSettingCache()
+}
+
+function mergeSourceOverrides(
+  base: SettingAutoImportSource,
+  overrides?: RunAutoImportOptions['overrides'],
+): SettingAutoImportSource {
+  if (!overrides) return base
+  return {
+    ...base,
+    ...(overrides.limit !== undefined ? { limit: clampImportLimit(overrides.limit) } : {}),
+    ...(overrides.skipExisting !== undefined ? { skipExisting: overrides.skipExisting } : {}),
+    ...(overrides.duplicate !== undefined ? { duplicate: overrides.duplicate } : {}),
+  }
+}
+
+// 执行一次导入，定时路由与后台手动运行共用
+export async function runAutoImport(options?: RunAutoImportOptions): Promise<ImportRunReport> {
+  const setting = await getSetting()
+  const config = setting.autoImport
+  const trigger = options?.trigger ?? 'cron'
+
+  let selected: { adapter: ImportAdapter; source: SettingAutoImportSource }[] = []
+  if (options?.adapterId) {
+    const adapter = importAdapters.find((item) => item.id === options.adapterId)
+    if (!adapter) throw badRequest('未找到导入来源')
+    if (!adapter.remote) throw badRequest('该来源需要上传文件')
+    const base = resolveSourceConfig(config, adapter.id)
+    selected = [{ adapter, source: mergeSourceOverrides(base, options.overrides) }]
+  } else {
+    if (!config?.enabled && !options?.force) {
+      return { ran: false, adapters: [] }
+    }
+    const sources = resolveAutoImportSources(config)
+    selected = importAdapters
+      .filter((adapter) => adapter.remote && sources[adapter.id]?.enabled)
+      .map((adapter) => ({ adapter, source: sources[adapter.id] }))
+    if (selected.length === 0) throw badRequest('尚未在设置中启用任何导入来源')
+  }
 
   if (!(await acquireLock())) throw conflict('已有导入任务在运行，请稍后重试')
 
   const reports: ImportRunAdapterReport[] = []
   try {
-    for (const adapter of selected) {
+    for (const { adapter, source } of selected) {
       try {
-        const skipCids = await loadExistingCids(adapter.id)
-        const payload = await adapter.parse(undefined, { limit: config.limit, skipCids })
+        const skipCids = source.skipExisting ? await loadExistingCids(adapter.id) : []
+        const parsed = await adapter.parse(undefined, { limit: source.limit, skipCids })
+        // 部分适配器不处理 options.limit，统一在这里截断到单次上限
+        const payload = parsed.slice(0, source.limit)
         const report = await commitPayload({
           adapterId: adapter.id,
           payload,
-          duplicate: config.duplicate,
+          duplicate: source.duplicate,
         })
         reports.push({ adapter: adapter.id, label: adapter.label, ...report })
       } catch (error) {
@@ -102,6 +148,7 @@ export async function runAutoImport(options?: { force?: boolean }): Promise<Impo
           adapter: adapter.id,
           label: adapter.label,
           inserted: 0,
+          updated: 0,
           skipped: 0,
           failed: 0,
           error: error instanceof Error ? error.message : '导入失败',
@@ -115,6 +162,17 @@ export async function runAutoImport(options?: { force?: boolean }): Promise<Impo
       // 释放失败时由 TTL 兜底，不能覆盖本次导入结果
     }
   }
+
+  const totals = reports.reduce(
+    (sum, item) => ({
+      inserted: sum.inserted + item.inserted,
+      updated: sum.updated + item.updated,
+      skipped: sum.skipped + item.skipped,
+      failed: sum.failed + item.failed,
+    }),
+    { inserted: 0, updated: 0, skipped: 0, failed: 0 },
+  )
+  await recordImportLastRun(trigger, totals)
 
   return { ran: true, adapters: reports }
 }

@@ -1,6 +1,6 @@
 // app/admin/(dashboard)/import/page.tsx
-import { ImportWizard } from '@/components/admin/ImportWizard'
+import { redirect } from 'next/navigation'
 
 export default function AdminImportPage() {
-  return <ImportWizard />
+  redirect('/admin/settings')
 }

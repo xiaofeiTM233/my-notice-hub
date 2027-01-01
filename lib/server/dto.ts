@@ -3,8 +3,9 @@ import 'server-only'
 import sanitizeHtml from 'sanitize-html'
 import type { ISetting, SettingAutoImport, SettingMedia } from './models/setting'
 import type { IApiKey } from './models/api-key'
-import { AUTO_IMPORT_DEFAULT_LIMIT, DEFAULT_CHANNEL_VISIBILITY } from '@/lib/shared/constants'
+import { DEFAULT_CHANNEL_VISIBILITY } from '@/lib/shared/constants'
 import { resolveMediaProxyConfig } from '@/lib/shared/media-proxy'
+import { resolveAutoImportSources } from './import/config'
 import type { INotice } from './models/notice'
 import type { IMedia } from './models/media'
 import type {
@@ -198,10 +199,20 @@ export function toApiKeyDto(doc: IApiKey): ApiKeyDto {
 
 // 老库文档缺少 autoImport 字段，读取时补齐默认值
 function toAutoImportDto(value?: SettingAutoImport): AutoImportSettingDto {
+  const sources = resolveAutoImportSources(value)
+  const lastRun = value?.lastRun
   return {
     enabled: value?.enabled ?? false,
-    adapters: value?.adapters ?? [],
-    limit: value?.limit ?? AUTO_IMPORT_DEFAULT_LIMIT,
-    duplicate: value?.duplicate ?? 'skip',
+    sources: Object.entries(sources).map(([id, source]) => ({ id, ...source })),
+    lastRun: lastRun
+      ? {
+          at: lastRun.at ?? 0,
+          trigger: lastRun.trigger ?? 'manual',
+          inserted: lastRun.inserted ?? 0,
+          updated: lastRun.updated ?? 0,
+          skipped: lastRun.skipped ?? 0,
+          failed: lastRun.failed ?? 0,
+        }
+      : null,
   }
 }

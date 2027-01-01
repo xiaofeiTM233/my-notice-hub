@@ -6,6 +6,7 @@ import { readJson } from '@/lib/server/params'
 import { requireAdmin } from '@/lib/server/guard'
 import { conflict, notFound } from '@/lib/server/errors'
 import { commitPayload } from '@/lib/server/import/commit'
+import { recordImportLastRun } from '@/lib/server/import/run'
 import { importCommitSchema } from '@/lib/shared/contracts/import'
 import { ImportJob } from '@/lib/server/models/import-job'
 
@@ -27,6 +28,7 @@ export const POST = withApi(async (request: NextRequest) => {
 
   job.status = 'committed'
   await job.save()
+  await recordImportLastRun('manual', report)
 
   return report
 })

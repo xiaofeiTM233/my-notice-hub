@@ -44,11 +44,30 @@ export interface SettingMedia {
   edgeoneStoreName?: string
 }
 
+export interface SettingAutoImportSource {
+  enabled: boolean
+  limit: number
+  skipExisting: boolean
+  duplicate: 'skip' | 'overwrite'
+}
+
+export interface SettingAutoImportLastRun {
+  at: number
+  trigger: 'cron' | 'manual'
+  inserted: number
+  updated: number
+  skipped: number
+  failed: number
+}
+
 export interface SettingAutoImport {
   enabled: boolean
-  adapters: string[]
-  limit: number
-  duplicate: 'skip' | 'overwrite'
+  // 兼容旧文档：旧版全局配置，新写入以 sources 为准
+  adapters?: string[]
+  limit?: number
+  duplicate?: 'skip' | 'overwrite'
+  sources?: Record<string, SettingAutoImportSource>
+  lastRun?: SettingAutoImportLastRun
   // 运行锁时间戳，避免定时任务与手动运行并发写入
   lockAt?: number
 }
@@ -121,6 +140,15 @@ const autoImportSchema = new Schema<SettingAutoImport>(
     adapters: { type: [String], default: [] },
     limit: { type: Number, required: true, default: AUTO_IMPORT_DEFAULT_LIMIT },
     duplicate: { type: String, enum: ['skip', 'overwrite'], required: true, default: 'skip' },
+    sources: { type: Schema.Types.Mixed, default: {} },
+    lastRun: {
+      at: { type: Number },
+      trigger: { type: String, enum: ['cron', 'manual'] },
+      inserted: { type: Number },
+      updated: { type: Number },
+      skipped: { type: Number },
+      failed: { type: Number },
+    },
     lockAt: { type: Number },
   },
   { _id: false },

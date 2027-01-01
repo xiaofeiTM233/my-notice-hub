@@ -13,7 +13,7 @@ import {
   normalizeProxyBaseUrl,
   normalizeProxyPathPrefix,
 } from '@/lib/shared/media-proxy'
-import { Setting } from '@/lib/server/models/setting'
+import { Setting, type SettingAutoImportSource } from '@/lib/server/models/setting'
 import { clearSettingCache, getSetting } from '@/lib/server/setting-store'
 import { toSettingDto } from '@/lib/server/dto'
 import dbConnect from '@/lib/db'
@@ -66,6 +66,28 @@ export const PATCH = withApi(async (request: NextRequest) => {
   }
 
   if (patch.autoImport?.enabled !== undefined) set['autoImport.enabled'] = patch.autoImport.enabled
+  if (patch.autoImport?.sources !== undefined) {
+    const remoteIds = new Set(
+      importAdapters.filter((adapter) => adapter.remote).map((adapter) => adapter.id),
+    )
+    const unknown = patch.autoImport.sources.filter((item) => !remoteIds.has(item.id))
+    if (unknown.length > 0) {
+      throw badRequest(`不支持自动导入的来源：${unknown.map((item) => item.id).join('、')}`)
+    }
+    const sources: Record<string, SettingAutoImportSource> = {}
+    for (const item of patch.autoImport.sources) {
+      sources[item.id] = {
+        enabled: item.enabled,
+        limit: item.limit,
+        skipExisting: item.skipExisting,
+        duplicate: item.duplicate,
+      }
+    }
+    set['autoImport.sources'] = sources
+    set['autoImport.adapters'] = patch.autoImport.sources
+      .filter((item) => item.enabled)
+      .map((item) => item.id)
+  }
   if (patch.autoImport?.adapters !== undefined) {
     // 只有远程适配器能被定时拉取，写库前先过滤掉未知或非远程的标识
     const remoteIds = new Set(

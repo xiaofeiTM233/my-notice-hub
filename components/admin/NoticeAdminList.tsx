@@ -237,7 +237,7 @@ export function NoticeAdminList() {
         description="按频道、优先级、标签与时间筛选，支持批量删除。"
         extra={
           <>
-            <Link href="/admin/import">
+            <Link href="/admin/settings">
               <Button icon={<ImportOutlined />}>批量导入</Button>
             </Link>
             <Link href="/admin/notices/new">

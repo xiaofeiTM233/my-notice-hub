@@ -1,6 +1,6 @@
 // app/admin/(dashboard)/settings/page.tsx
-import { SettingsTabs } from '@/components/admin/SettingsTabs'
+import { SettingsPage } from '@/components/admin/SettingsPage'
 
 export default function AdminSettingsPage() {
-  return <SettingsTabs />
+  return <SettingsPage />
 }

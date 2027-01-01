@@ -31,6 +31,18 @@ export const settingsPatchSchema = z.object({
   autoImport: z
     .object({
       enabled: z.boolean().optional(),
+      sources: z
+        .array(
+          z.object({
+            id: z.string().trim().min(1).max(60),
+            enabled: z.boolean(),
+            limit: z.number().int().min(1).max(AUTO_IMPORT_MAX_LIMIT),
+            skipExisting: z.boolean(),
+            duplicate: z.enum(['skip', 'overwrite']),
+          }),
+        )
+        .max(20)
+        .optional(),
       adapters: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
       limit: z.number().int().min(1).max(AUTO_IMPORT_MAX_LIMIT).optional(),
       duplicate: z.enum(['skip', 'overwrite']).optional(),

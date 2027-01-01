@@ -87,11 +87,27 @@ export interface StorageFieldState {
   hint: string
 }
 
+export interface AutoImportSourceDto {
+  id: string
+  enabled: boolean
+  limit: number
+  skipExisting: boolean
+  duplicate: 'skip' | 'overwrite'
+}
+
+export interface AutoImportLastRunDto {
+  at: number
+  trigger: 'cron' | 'manual'
+  inserted: number
+  updated: number
+  skipped: number
+  failed: number
+}
+
 export interface AutoImportSettingDto {
   enabled: boolean
-  adapters: string[]
-  limit: number
-  duplicate: 'skip' | 'overwrite'
+  sources: AutoImportSourceDto[]
+  lastRun: AutoImportLastRunDto | null
 }
 
 export interface SettingDto {
@@ -172,6 +188,7 @@ export interface ImportRunAdapterReportDto {
   adapter: string
   label: string
   inserted: number
+  updated: number
   skipped: number
   failed: number
   error?: string
@@ -195,6 +212,7 @@ export interface ImportPreviewDto {
 
 export interface ImportReportDto {
   inserted: number
+  updated: number
   skipped: number
   failed: number
 }

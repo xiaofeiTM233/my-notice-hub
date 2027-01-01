@@ -1696,11 +1696,16 @@
             "$ref": "#/components/schemas/AutoImportSetting",
             "example": {
               "enabled": true,
-              "adapters": [
-                "zmd"
+              "sources": [
+                {
+                  "id": "zmd",
+                  "enabled": true,
+                  "limit": 30,
+                  "skipExisting": true,
+                  "duplicate": "skip"
+                }
               ],
-              "limit": 30,
-              "duplicate": "skip"
+              "lastRun": null
             }
           },
           "access": {
@@ -1751,11 +1756,16 @@
           },
           "autoImport": {
             "enabled": true,
-            "adapters": [
-              "zmd"
+            "sources": [
+              {
+                "id": "zmd",
+                "enabled": true,
+                "limit": 30,
+                "skipExisting": true,
+                "duplicate": "skip"
+              }
             ],
-            "limit": 30,
-            "duplicate": "skip"
+            "lastRun": null
           },
           "access": {
             "defaultChannelVisibility": "public"
@@ -2200,6 +2210,7 @@
         "description": "导入结果统计",
         "required": [
           "inserted",
+          "updated",
           "skipped",
           "failed"
         ],
@@ -2208,6 +2219,11 @@
             "type": "integer",
             "description": "新建条数",
             "example": 8
+          },
+          "updated": {
+            "type": "integer",
+            "description": "覆盖更新的条数",
+            "example": 2
           },
           "skipped": {
             "type": "integer",
@@ -2222,6 +2238,7 @@
         },
         "example": {
           "inserted": 8,
+          "updated": 2,
           "skipped": 1,
           "failed": 1
         }
@@ -2308,12 +2325,11 @@
       },
       "AutoImportSetting": {
         "type": "object",
-        "description": "自动导入配置",
+        "description": "自动导入配置，按来源分别保存开关、单次上限、跳过已收录与重复处理",
         "required": [
           "enabled",
-          "adapters",
-          "limit",
-          "duplicate"
+          "sources",
+          "lastRun"
         ],
         "properties": {
           "enabled": {
@@ -2321,40 +2337,102 @@
             "description": "是否参与每日定时导入",
             "example": true
           },
-          "adapters": {
+          "sources": {
             "type": "array",
-            "description": "参与的远程适配器 id，仅在 GET /api/admin/import/adapters 中 remote 为 true 的适配器可选",
+            "description": "全部远程适配器的独立配置",
             "items": {
-              "type": "string"
-            },
-            "example": [
-              "zmd"
-            ]
+              "type": "object",
+              "required": [
+                "id",
+                "enabled",
+                "limit",
+                "skipExisting",
+                "duplicate"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "example": "zmd"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "是否参与定时导入",
+                  "example": true
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200,
+                  "description": "该来源单次最多处理条数",
+                  "example": 30
+                },
+                "skipExisting": {
+                  "type": "boolean",
+                  "description": "是否跳过库中已存在的来源条目",
+                  "example": true
+                },
+                "duplicate": {
+                  "type": "string",
+                  "enum": [
+                    "skip",
+                    "overwrite"
+                  ],
+                  "description": "该来源遇到已存在文章时的处理方式",
+                  "example": "skip"
+                }
+              }
+            }
           },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200,
-            "description": "单次每来源最多处理条数",
-            "example": 30
-          },
-          "duplicate": {
-            "type": "string",
-            "enum": [
-              "skip",
-              "overwrite"
-            ],
-            "description": "遇到已存在文章时的处理方式",
-            "example": "skip"
+          "lastRun": {
+            "type": "object",
+            "nullable": true,
+            "description": "最近一次执行记录，未执行过为 null",
+            "properties": {
+              "at": {
+                "type": "integer",
+                "description": "执行时间（Unix 秒）",
+                "example": 1734567890
+              },
+              "trigger": {
+                "type": "string",
+                "enum": [
+                  "cron",
+                  "manual"
+                ],
+                "description": "触发方式",
+                "example": "cron"
+              },
+              "inserted": {
+                "type": "integer",
+                "example": 25
+              },
+              "updated": {
+                "type": "integer",
+                "example": 0
+              },
+              "skipped": {
+                "type": "integer",
+                "example": 4
+              },
+              "failed": {
+                "type": "integer",
+                "example": 0
+              }
+            }
           }
         },
         "example": {
           "enabled": true,
-          "adapters": [
-            "zmd"
+          "sources": [
+            {
+              "id": "zmd",
+              "enabled": true,
+              "limit": 30,
+              "skipExisting": true,
+              "duplicate": "skip"
+            }
           ],
-          "limit": 30,
-          "duplicate": "skip"
+          "lastRun": null
         }
       },
       "AutoImportPatchInput": {
@@ -2365,12 +2443,54 @@
             "type": "boolean",
             "example": true
           },
+          "sources": {
+            "type": "array",
+            "description": "按来源提交完整配置；非远程或未注册 id 会返回 400",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "enabled",
+                "limit",
+                "skipExisting",
+                "duplicate"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "example": "zmd"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "example": true
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200,
+                  "example": 30
+                },
+                "skipExisting": {
+                  "type": "boolean",
+                  "example": true
+                },
+                "duplicate": {
+                  "type": "string",
+                  "enum": [
+                    "skip",
+                    "overwrite"
+                  ],
+                  "example": "skip"
+                }
+              }
+            }
+          },
           "adapters": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "非远程适配器或未注册 id 会返回 400",
+            "description": "旧版字段：非远程适配器或未注册 id 会返回 400",
             "example": [
               "zmd"
             ]
@@ -2379,6 +2499,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 200,
+            "description": "旧版字段：全局单次上限",
             "example": 30
           },
           "duplicate": {
@@ -2387,16 +2508,21 @@
               "skip",
               "overwrite"
             ],
+            "description": "旧版字段：全局重复处理",
             "example": "skip"
           }
         },
         "example": {
           "enabled": true,
-          "adapters": [
-            "zmd"
-          ],
-          "limit": 30,
-          "duplicate": "skip"
+          "sources": [
+            {
+              "id": "zmd",
+              "enabled": true,
+              "limit": 30,
+              "skipExisting": true,
+              "duplicate": "skip"
+            }
+          ]
         }
       },
       "ImportRunAdapterReport": {
@@ -2405,6 +2531,7 @@
           "adapter",
           "label",
           "inserted",
+          "updated",
           "skipped",
           "failed"
         ],
@@ -2420,6 +2547,10 @@
           "inserted": {
             "type": "integer",
             "example": 8
+          },
+          "updated": {
+            "type": "integer",
+            "example": 2
           },
           "skipped": {
             "type": "integer",
@@ -2439,6 +2570,7 @@
           "adapter": "zmd",
           "label": "终末地聚合接口",
           "inserted": 8,
+          "updated": 2,
           "skipped": 1,
           "failed": 1,
           "error": "上游接口超时"
@@ -2467,6 +2599,7 @@
                 "adapter": "zmd",
                 "label": "终末地聚合接口",
                 "inserted": 8,
+                "updated": 2,
                 "skipped": 1,
                 "failed": 0
               }
@@ -2480,6 +2613,7 @@
               "adapter": "zmd",
               "label": "终末地聚合接口",
               "inserted": 8,
+              "updated": 2,
               "skipped": 1,
               "failed": 0
             }
@@ -6352,13 +6486,51 @@
           "后台-导入"
         ],
         "summary": "run",
-        "description": "使用「设置 → 自动导入」中已保存的来源、条数与判重方式执行一次，不受 enabled 开关限制。已有任务在运行时返回 `CONFLICT`。",
+        "description": "按已保存的导入来源配置执行一次，不受全局 enabled 开关限制。不传 body 时执行全部已启用来源；传入 adapter 时只执行该来源，并可临时覆盖 limit、skipExisting、duplicate。已有任务在运行时返回 `CONFLICT`。",
         "operationId": "adminRunAutoImport",
         "security": [
           {
             "sessionCookie": []
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adapter": {
+                    "type": "string",
+                    "description": "只执行该远程来源，未传则执行全部已启用来源",
+                    "example": "zmd"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200,
+                    "description": "临时覆盖单次上限",
+                    "example": 30
+                  },
+                  "skipExisting": {
+                    "type": "boolean",
+                    "description": "临时覆盖是否跳过已收录",
+                    "example": true
+                  },
+                  "duplicate": {
+                    "type": "string",
+                    "enum": [
+                      "skip",
+                      "overwrite"
+                    ],
+                    "description": "临时覆盖重复处理",
+                    "example": "skip"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "执行完成",

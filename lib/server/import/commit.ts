@@ -15,6 +15,7 @@ export interface CommitPayloadInput {
 
 export interface CommitReport {
   inserted: number
+  updated: number
   skipped: number
   failed: number
 }
@@ -36,6 +37,7 @@ export async function commitPayload(input: CommitPayloadInput): Promise<CommitRe
   await dbConnect()
 
   let inserted = 0
+  let updated = 0
   let skipped = 0
   let failed = 0
   const now = Math.floor(Date.now() / 1000)
@@ -73,14 +75,15 @@ export async function commitPayload(input: CommitPayloadInput): Promise<CommitRe
     try {
       if (existingId) {
         await updateNotice(existingId, prepared[index])
+        updated += 1
       } else {
         await createNotice(prepared[index])
+        inserted += 1
       }
-      inserted += 1
     } catch {
       failed += 1
     }
   }
 
-  return { inserted, skipped, failed }
+  return { inserted, updated, skipped, failed }
 }

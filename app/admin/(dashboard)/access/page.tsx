@@ -1,6 +1,6 @@
 // app/admin/(dashboard)/access/page.tsx
-import { AccessManager } from '@/components/admin/AccessManager'
+import { redirect } from 'next/navigation'
 
 export default function AdminAccessPage() {
-  return <AccessManager />
+  redirect('/admin/settings')
 }
