@@ -300,7 +300,6 @@ export function ApiKeysModal({ open, access, onClose, onRefresh }: ApiKeysModalP
             columns={columns}
             dataSource={access.apiKeys}
             pagination={false}
-            scroll={{ x: 640 }}
             size="small"
           />
           <p className="settings-hint">
