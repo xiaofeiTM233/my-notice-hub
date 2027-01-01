@@ -2761,8 +2761,8 @@ input:-webkit-autofill,
 
 .source-cell {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -2785,6 +2785,11 @@ input:-webkit-autofill,
   border-radius: 4px;
   background: var(--surface-3);
   font-size: 12px;
+  white-space: nowrap;
+}
+
+.source-table .ant-table-thead > tr > th {
+  white-space: nowrap;
 }
 
 .source-limit-cell {

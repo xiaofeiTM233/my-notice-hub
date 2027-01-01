@@ -137,7 +137,7 @@ export const zmdImportAdapter: ImportAdapter = {
   label: '终末地公告聚合接口',
   accepts: ['application/json', '.json'],
   remote: true,
-  description: '不选文件时实时请求 game-hub 的 0/1/2 频道；也可上传接口响应 JSON 离线导入',
+  description: '实时拉取聚合公告，可上传 JSON 离线导入',
 
   async parse(source?: ImportSource): Promise<unknown[]> {
     const raws = source ? [parseFile(source)] : await fetchBulletins()

@@ -103,7 +103,7 @@ export function ImportSourcesModal({
     {
       title: '定时导入',
       key: 'enabled',
-      width: 88,
+      width: 80,
       render: (_, record) => {
         const label = adapterMap.get(record.id)?.label ?? record.id
         return (
@@ -125,7 +125,6 @@ export function ImportSourcesModal({
             <div className="source-name">{adapter?.label ?? record.id}</div>
             <div className="source-meta">
               <code>{record.id}</code>
-              {adapter?.description ? <span>{adapter.description}</span> : null}
             </div>
           </div>
         )
@@ -134,7 +133,7 @@ export function ImportSourcesModal({
     {
       title: '单次上限',
       key: 'limit',
-      width: 140,
+      width: 128,
       render: (_, record) => {
         const label = adapterMap.get(record.id)?.label ?? record.id
         return (
@@ -158,7 +157,7 @@ export function ImportSourcesModal({
     {
       title: '跳过已收录',
       key: 'skipExisting',
-      width: 100,
+      width: 112,
       render: (_, record) => {
         const label = adapterMap.get(record.id)?.label ?? record.id
         return (
@@ -173,7 +172,7 @@ export function ImportSourcesModal({
     {
       title: '重复处理',
       key: 'duplicate',
-      width: 110,
+      width: 108,
       render: (_, record) => (
         <Select
           value={record.duplicate}
@@ -189,7 +188,7 @@ export function ImportSourcesModal({
     {
       title: '操作',
       key: 'actions',
-      width: 112,
+      width: 104,
       render: (_, record) => (
         <Button loading={pulling === record.id} onClick={() => pullOne(record)}>
           立即拉取
@@ -226,7 +225,7 @@ export function ImportSourcesModal({
       <div className="settings-modal-stack">
         <div className="source-toolbar">
           <span className="setting-summary">
-            已启用 {enabledItems.length} / {draft.length} 个来源参与定时拉取
+            已启用 {enabledItems.length} / {draft.length} 个来源
           </span>
           <Space>
             <Button onClick={() => setAllEnabled(true)}>全部启用</Button>
@@ -234,13 +233,14 @@ export function ImportSourcesModal({
           </Space>
         </div>
         <Table<AutoImportSourceDto>
+          className="source-table"
           rowKey="id"
           columns={columns}
           dataSource={draft}
           pagination={false}
-          scroll={{ x: 760 }}
+          scroll={{ x: 720 }}
         />
-        <p className="settings-hint">单次上限 1–200 条；未开启定时导入的来源仍可手动导入。</p>
+        <p className="settings-hint">单次上限 1–200 条</p>
       </div>
     </Modal>
   )

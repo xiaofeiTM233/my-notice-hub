@@ -202,7 +202,7 @@ export const gamekeeBaImportAdapter: ImportAdapter = {
   label: '蔚蓝档案活动（GameKee）',
   accepts: [],
   remote: true,
-  description: '实时读取 GameKee 活动列表，默认最近 50 条；全量用 npm run import:gamekee-ba（按页翻完）',
+  description: '实时抓取活动列表',
 
   async parse(source?: ImportSource, options?: ImportParseOptions): Promise<unknown[]> {
     if (source) throw badRequest('该适配器直接读取 GameKee 接口，无需上传文件')

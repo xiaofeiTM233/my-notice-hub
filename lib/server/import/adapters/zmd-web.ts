@@ -142,7 +142,7 @@ export const zmdWebImportAdapter: ImportAdapter = {
   label: '终末地官网公告',
   accepts: [],
   remote: true,
-  description: '实时拉取 web-news 的公告列表，并逐条请求详情补充正文；标签固定为「终末地·官网」',
+  description: '实时抓取官网公告',
 
   async parse(source?: ImportSource, options?: ImportParseOptions): Promise<unknown[]> {
     if (source) throw badRequest('该适配器直接读取官网接口，无需上传文件')
