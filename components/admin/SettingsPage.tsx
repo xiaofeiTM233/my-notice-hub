@@ -18,7 +18,6 @@ import { apiFetch } from '@/lib/client/api'
 import {
   CHANNEL_VISIBILITY_LABEL,
   MEDIA_TYPES,
-  MEDIA_TYPE_LABEL,
   STORAGE_TYPE_FIELDS,
   type ChannelVisibility,
 } from '@/lib/shared/constants'
@@ -407,11 +406,11 @@ function SettingsContent({
             <div className="setting-row">
               <div className="setting-main">
                 <div className="setting-label">存储配置</div>
-                <div className="setting-desc">默认上传渠道、上传限制与各渠道凭证</div>
+                <div className="setting-desc">上传限制与各渠道凭证</div>
               </div>
               <div className="setting-control">
                 <span className="setting-summary">
-                  {MEDIA_TYPE_LABEL[data.media.type]} · {maxMB} MB · {data.media.allowedFormats.length} 种格式
+                  {maxMB} MB · {data.media.allowedFormats.length} 种格式
                 </span>
                 <Button onClick={() => setStorageOpen(true)}>配置</Button>
               </div>

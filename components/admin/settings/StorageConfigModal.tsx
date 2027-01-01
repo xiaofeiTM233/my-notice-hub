@@ -1,6 +1,6 @@
 // components/admin/settings/StorageConfigModal.tsx
 'use client'
-import { App, Button, Collapse, Input, InputNumber, Modal, Select, Tag } from 'antd'
+import { App, Button, Collapse, Input, InputNumber, Modal, Select } from 'antd'
 import { useState } from 'react'
 import { apiFetch } from '@/lib/client/api'
 import {
@@ -27,7 +27,6 @@ function isSecretField(key: string): boolean {
 
 export function StorageConfigModal({ open, media, onClose, onSaved }: StorageConfigModalProps) {
   const { message } = App.useApp()
-  const [draftType, setDraftType] = useState<MediaType>(media.type)
   const [draftMaxMB, setDraftMaxMB] = useState(
     Math.round((media.maxUploadSize / 1024 / 1024) * 10) / 10,
   )
@@ -65,7 +64,6 @@ export function StorageConfigModal({ open, media, onClose, onSaved }: StorageCon
         method: 'PATCH',
         body: {
           media: {
-            type: draftType,
             maxUploadSize: Math.round(draftMaxMB * 1024 * 1024),
             allowedFormats: formats,
             credentials,
@@ -121,14 +119,6 @@ export function StorageConfigModal({ open, media, onClose, onSaved }: StorageCon
           </div>
           <div className="settings-field-grid">
             <div className="field-block">
-              <div className="field-block-label">默认上传渠道</div>
-              <Select
-                value={draftType}
-                onChange={(value: MediaType) => setDraftType(value)}
-                options={MEDIA_TYPES.map((type) => ({ value: type, label: MEDIA_TYPE_LABEL[type] }))}
-              />
-            </div>
-            <div className="field-block">
               <div className="field-block-label">单文件大小上限</div>
               <InputNumber
                 min={0.1}
@@ -140,16 +130,16 @@ export function StorageConfigModal({ open, media, onClose, onSaved }: StorageCon
                 style={{ width: '100%' }}
               />
             </div>
-          </div>
-          <div className="field-block">
-            <div className="field-block-label">允许的文件格式</div>
-            <Select
-              mode="tags"
-              value={draftFormats}
-              onChange={setDraftFormats}
-              placeholder="输入扩展名，回车添加"
-              tokenSeparators={[',', ' ']}
-            />
+            <div className="field-block">
+              <div className="field-block-label">允许的文件格式</div>
+              <Select
+                mode="tags"
+                value={draftFormats}
+                onChange={setDraftFormats}
+                placeholder="输入扩展名，回车添加"
+                tokenSeparators={[',', ' ']}
+              />
+            </div>
           </div>
         </section>
 
@@ -169,7 +159,6 @@ export function StorageConfigModal({ open, media, onClose, onSaved }: StorageCon
                 label: (
                   <span className="storage-collapse-label">
                     {MEDIA_TYPE_LABEL[type]}
-                    {draftType === type ? <Tag color="blue">默认</Tag> : null}
                   </span>
                 ),
                 extra: <span className={`credential-state ${status.className}`}>{status.text}</span>,

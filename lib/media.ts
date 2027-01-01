@@ -329,11 +329,13 @@ export async function storeMediaBuffer(input: {
   name: string
   buffer: Buffer
   format: string
+  type?: MediaType
 }): Promise<StoredMediaFile> {
   const config = await getMediaConfig()
   const format = input.format.toLowerCase()
+  const type = input.type ?? config.type
 
-  if (config.type === 'url') {
+  if (type === 'url') {
     throw badRequest('当前存储类型为外部链接，不能上传文件')
   }
   if (!config.allowedFormats.includes(format)) {
@@ -341,17 +343,17 @@ export async function storeMediaBuffer(input: {
   }
 
   const limit =
-    config.type === 'base64'
+    type === 'base64'
       ? Math.min(config.maxUploadSize, BASE64_MAX_BYTES)
       : config.maxUploadSize
   if (input.buffer.length > limit) {
     throw badRequest(`文件超过上限 ${Math.floor(limit / 1024)} KB`)
   }
 
-  const adapter = await createAdapter(config)
+  const adapter = await createAdapter(config, type)
   const result = await adapter.save(input.name, input.buffer, format)
   return {
-    type: config.type,
+    type,
     src: result.src,
     format,
     name: input.name,

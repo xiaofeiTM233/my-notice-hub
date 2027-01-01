@@ -4,6 +4,8 @@ import { withApi } from '@/lib/server/respond'
 import { readFormData, readFormFile } from '@/lib/server/params'
 import { requireAdmin } from '@/lib/server/guard'
 import { formatFromFilename, findMediaByHash, hashBuffer, storeMediaBuffer } from '@/lib/media'
+import { mediaTypeSchema } from '@/lib/shared/contracts/media'
+import { badRequest } from '@/lib/server/errors'
 import { toMediaDto } from '@/lib/server/dto'
 
 // 供表单先上传取回源地址，记录由后续保存动作创建
@@ -25,7 +27,17 @@ export const POST = withApi(async (request: NextRequest) => {
     }
   }
 
-  const stored = await storeMediaBuffer({ name: file.name, buffer, format })
+  const rawProvider = form.get('provider')
+  const parsedProvider =
+    typeof rawProvider === 'string' && rawProvider ? mediaTypeSchema.safeParse(rawProvider) : null
+  if (parsedProvider && !parsedProvider.success) throw badRequest('不支持的存储类型')
+
+  const stored = await storeMediaBuffer({
+    name: file.name,
+    buffer,
+    format,
+    type: parsedProvider?.success ? parsedProvider.data : undefined,
+  })
   return {
     src: stored.src,
     format: stored.format,
