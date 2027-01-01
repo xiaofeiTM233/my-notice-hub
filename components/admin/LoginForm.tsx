@@ -6,6 +6,7 @@ import { signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+import { BrandMark } from '@/components/common/BrandMark'
 import { SITE_NAME } from '@/lib/shared/constants'
 
 interface LoginValues {
@@ -50,9 +51,7 @@ export function LoginForm() {
     <div className="login-shell">
       <div className="login-card">
         <div className="login-brand">
-          <span className="brand-mark" aria-hidden>
-            {SITE_NAME.slice(0, 1)}
-          </span>
+          <BrandMark />
           <span className="brand-text">
             <span className="brand-name">{SITE_NAME}</span>
             <span className="brand-sub">Admin Console</span>

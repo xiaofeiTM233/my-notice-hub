@@ -2,6 +2,7 @@
 'use client'
 import { SettingOutlined } from '@ant-design/icons'
 import Link from 'next/link'
+import { BrandMark } from '@/components/common/BrandMark'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { SITE_NAME } from '@/lib/shared/constants'
 
@@ -10,9 +11,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="site-container site-header-inner">
         <Link href="/" className="site-brand" aria-label={`${SITE_NAME} 首页`}>
-          <span className="brand-mark" aria-hidden>
-            {SITE_NAME.slice(0, 1)}
-          </span>
+          <BrandMark />
           <span className="brand-text">
             <span className="brand-name">{SITE_NAME}</span>
             <span className="brand-sub">Notice Hub</span>

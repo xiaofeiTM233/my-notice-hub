@@ -17,6 +17,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
 import { useState, type ReactNode } from 'react'
+import { BrandMark } from '@/components/common/BrandMark'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useUIStore } from '@/lib/client/stores/ui'
 import { SITE_NAME } from '@/lib/shared/constants'
@@ -83,9 +84,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const sider = (
     <>
       <Link href="/" className="admin-sider-brand" title="返回站点首页">
-        <span className="brand-mark" aria-hidden>
-          {SITE_NAME.slice(0, 1)}
-        </span>
+        <BrandMark />
         {collapsed && !isMobile ? null : (
           <span className="brand-text">
             <span className="brand-name">{SITE_NAME}</span>
