@@ -1,9 +1,14 @@
 // components/site/NoticeBrowser.tsx
 'use client'
-import { InboxOutlined, SearchOutlined } from '@ant-design/icons'
+import {
+  FileTextOutlined,
+  InboxOutlined,
+  SearchOutlined,
+  VerticalAlignBottomOutlined,
+} from '@ant-design/icons'
 import { Button, Input, Segmented } from 'antd'
 import type { InputRef } from 'antd'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { FilterPanel } from '@/components/site/FilterPanel'
 import { NoticeCard } from '@/components/site/NoticeCard'
@@ -11,7 +16,9 @@ import { NoticeFeedItem } from '@/components/site/NoticeFeedItem'
 import { NoticeListRow } from '@/components/site/NoticeListRow'
 import { PaginationBar } from '@/components/site/PaginationBar'
 import { ViewSwitch } from '@/components/site/ViewSwitch'
+import { VirtualList } from '@/components/site/VirtualList'
 import { useApiQuery } from '@/hooks/useApiQuery'
+import { useInfiniteQuery } from '@/hooks/useInfiniteQuery'
 import { useNoticeFilters } from '@/hooks/useNoticeFilters'
 import { useUIStore } from '@/lib/client/stores/ui'
 import { toRequestParams } from '@/lib/shared/notice-query'
@@ -33,16 +40,31 @@ export function NoticeBrowser() {
   const { query, apply, reset, filtered } = useNoticeFilters()
   const view = useUIStore((state) => state.noticeView)
   const setView = useUIStore((state) => state.setNoticeView)
+  const infiniteMode = useUIStore((state) => state.noticeInfinite)
+  const setInfiniteMode = useUIStore((state) => state.setNoticeInfinite)
 
   const { data: channels } = useApiQuery<ChannelStat[]>('/api/channels')
   const { data: tags } = useApiQuery<TagStat[]>('/api/tags', { limit: 100 })
-  const { data, loading, error, refresh } = useApiQuery<Paginated<NoticeSummaryDto>>(
-    '/api/notices',
+
+  const paged = useApiQuery<Paginated<NoticeSummaryDto>>(
+    infiniteMode ? null : '/api/notices',
     toRequestParams(query),
   )
+  const infiniteParams = toRequestParams(query)
+  delete infiniteParams.page
+  const noticeKey = useCallback((notice: NoticeSummaryDto) => notice.id, [])
+  const infinite = useInfiniteQuery<NoticeSummaryDto>(
+    infiniteMode ? '/api/notices' : null,
+    infiniteParams,
+    query.pageSize,
+    noticeKey,
+  )
 
-  const items = data?.items ?? []
-  const total = data?.total ?? 0
+  const items = infiniteMode ? infinite.items : (paged.data?.items ?? [])
+  const total = infiniteMode ? infinite.total : (paged.data?.total ?? 0)
+  const loading = infiniteMode ? infinite.loading : paged.loading
+  const error = infiniteMode ? infinite.error : paged.error
+  const refresh = infiniteMode ? infinite.refresh : paged.refresh
   const channelList = channels ?? []
   const tagList = tags ?? []
   const totalNotices = channelList.reduce((sum, item) => sum + item.count, 0)
@@ -114,7 +136,41 @@ export function NoticeBrowser() {
     apply({ channel: key === 'all' ? [] : [key] })
   }
 
+  const virtualKey = useCallback(
+    (notice: NoticeSummaryDto) => `${view}:${notice.id}`,
+    [view],
+  )
+
+  const renderVirtualItem = useCallback(
+    (notice: NoticeSummaryDto) => {
+      if (view === 'list') return <NoticeListRow notice={notice} />
+      if (view === 'feed') return <NoticeFeedItem notice={notice} />
+      return <NoticeCard notice={notice} />
+    },
+    [view],
+  )
+
   const renderItems = () => {
+    if (infiniteMode) {
+      return (
+        <VirtualList
+          key={view}
+          items={items}
+          itemKey={virtualKey}
+          renderItem={renderVirtualItem}
+          layout={view === 'card' ? 'grid' : 'stack'}
+          minColumnWidth={272}
+          gap={view === 'card' ? 20 : view === 'list' ? 10 : 14}
+          estimateHeight={view === 'card' ? 380 : view === 'list' ? 130 : 320}
+          onLoadMore={infinite.loadMore}
+          hasMore={infinite.hasMore}
+          loadingMore={infinite.loadingMore}
+          moreError={infinite.moreError?.message ?? null}
+          onRetryMore={infinite.loadMore}
+        />
+      )
+    }
+
     if (view === 'list') {
       return (
         <div className="notice-rows">
@@ -237,6 +293,20 @@ export function NoticeBrowser() {
                 ]}
               />
               <ViewSwitch value={view} onChange={setView} />
+              <Segmented
+                className="scroll-switch"
+                aria-label="切换加载方式"
+                value={infiniteMode ? 'infinite' : 'paged'}
+                onChange={(value) => setInfiniteMode(value === 'infinite')}
+                options={[
+                  { value: 'paged', icon: <FileTextOutlined />, tooltip: '分页模式' },
+                  {
+                    value: 'infinite',
+                    icon: <VerticalAlignBottomOutlined />,
+                    tooltip: '虚拟列表',
+                  },
+                ]}
+              />
             </div>
           </div>
 
@@ -279,7 +349,7 @@ export function NoticeBrowser() {
 
           {!error && !loading && items.length > 0 ? renderItems() : null}
 
-          {!error && !loading ? (
+          {!error && !loading && !infiniteMode ? (
             <PaginationBar
               page={query.page}
               pageSize={query.pageSize}

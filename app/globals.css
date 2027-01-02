@@ -893,9 +893,50 @@ img {
   font-size: 15px;
 }
 
-.results-toolbar .view-switch .ant-segmented-item-label {
+.results-toolbar .view-switch .ant-segmented-item-label,
+.results-toolbar .scroll-switch .ant-segmented-item-label {
   width: 30px;
   padding: 0;
+}
+
+/* ---------- 虚拟列表 ---------- */
+
+.virtual-scroll {
+  position: relative;
+}
+
+.virtual-canvas {
+  position: relative;
+}
+
+.virtual-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.virtual-grid {
+  align-items: stretch;
+}
+
+.virtual-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 0 22px;
+  color: var(--text-3);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.virtual-status.is-end::before,
+.virtual-status.is-end::after {
+  content: '';
+  width: 36px;
+  height: 1px;
+  background: var(--border-strong);
+  opacity: 0.6;
 }
 
 /* ---------- 卡片视图 ---------- */
