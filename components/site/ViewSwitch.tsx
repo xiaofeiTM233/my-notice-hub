@@ -13,14 +13,26 @@ export function ViewSwitch({
 }) {
   return (
     <Segmented
+      className="view-switch"
       aria-label="切换列表视图"
-      size="small"
       value={value}
       onChange={(next) => onChange(next as ListView)}
       options={[
-        { value: 'card', label: LIST_VIEW_LABEL.card, icon: <AppstoreOutlined /> },
-        { value: 'list', label: LIST_VIEW_LABEL.list, icon: <BarsOutlined /> },
-        { value: 'feed', label: LIST_VIEW_LABEL.feed, icon: <FieldTimeOutlined /> },
+        {
+          value: 'card',
+          icon: <AppstoreOutlined />,
+          tooltip: `${LIST_VIEW_LABEL.card}视图`,
+        },
+        {
+          value: 'list',
+          icon: <BarsOutlined />,
+          tooltip: `${LIST_VIEW_LABEL.list}视图`,
+        },
+        {
+          value: 'feed',
+          icon: <FieldTimeOutlined />,
+          tooltip: `${LIST_VIEW_LABEL.feed}视图`,
+        },
       ]}
     />
   )

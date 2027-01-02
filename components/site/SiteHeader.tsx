@@ -1,12 +1,15 @@
 // components/site/SiteHeader.tsx
 'use client'
-import { SettingOutlined } from '@ant-design/icons'
+import { MoonOutlined, SettingOutlined, SunOutlined } from '@ant-design/icons'
+import { Button } from 'antd'
 import Link from 'next/link'
 import { BrandMark } from '@/components/common/BrandMark'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { useThemeMode } from '@/hooks/useThemeMode'
 import { SITE_NAME } from '@/lib/shared/constants'
 
 export function SiteHeader() {
+  const { isDark, setMode } = useThemeMode()
+
   return (
     <header className="site-header">
       <div className="site-container site-header-inner">
@@ -19,9 +22,16 @@ export function SiteHeader() {
         </Link>
 
         <div className="site-header-actions">
-          <ThemeToggle />
-          <Link href="/admin/notices" className="icon-link" aria-label="管理后台" title="管理后台">
+          <Button
+            className="icon-btn"
+            aria-label="切换主题"
+            title="切换主题"
+            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+            onClick={() => setMode(isDark ? 'light' : 'dark')}
+          />
+          <Link href="/admin/notices" className="admin-btn" title="管理后台">
             <SettingOutlined />
+            <span>管理后台</span>
           </Link>
         </div>
       </div>

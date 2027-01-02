@@ -15,17 +15,18 @@
 | `--border-strong` | `#D9D9D9` | `#424242` | 悬停描边 |
 | `--text` / `--text-2` / `--text-3` | `rgba(0,0,0,.88)` / `.65` / `.45` | `rgba(255,255,255,.85)` / `.65` / `.45` | 三级文字 |
 | `--priority-urgent` 等 | `#FF4D4F` / `#FA8C16` / `#1677FF` / `#8C8C8C` | `#FF7875` / `#FFA940` / `#4096FF` / `#8C8C8C` | 优先级色点 |
+| `--ink` / `--on-ink` | `rgba(0,0,0,.88)` / `#FFFFFF` | `rgba(255,255,255,.85)` / `#141414` | 频道标签与分页激活态反色 |
 
 - antd 组件走 `theme.defaultAlgorithm` / `darkAlgorithm`，`lib/client/theme.ts` 显式对齐圆角、字重与控件高度：`borderRadius 6`、`borderRadiusLG 8`、`borderRadiusSM 4`、`fontWeightStrong 600`、`controlHeight 32`。
 - 自定义区域使用同一套刻度：表面（卡片/面板/封面）8，控件（按钮/输入/缩略图）6，标签与 chip 4，头像 50%。
 - 间距：4 的倍数，主用 8 / 12 / 16 / 24 / 32；页面横向留白 24（移动 16）。
-- 字体：`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif`；正文 14，列表页标题 24/600，卡片与面板标题 16/600，详情标题 30/600，仅使用 400 / 600 两档字重。
-- 阴影取自 antd 的 tertiary / popup 层级，卡片默认平铺，仅在悬停时加轻阴影，不使用位移与图片缩放。
+- 字体：`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif`；正文 14，首页主标题 38/600（移动 30/600），卡片与面板标题 15~16/600，详情标题 30/600，仅使用 400 / 600 两档字重。
+- 阴影取自 antd 的 tertiary / popup 层级，列表与动态流卡片悬停加轻阴影，首页卡片悬停上移 3px 并叠加 `--shadow-md`，图片不做缩放。
 - 自定义可点击元素补齐 `:focus-visible` 焦点环；数字统一 `font-variant-numeric: tabular-nums`；动效统一 200ms，`prefers-reduced-motion` 下关闭动画。
 
 ## 布局
 
-- 访客站：`.site-container` 最大 1240；顶栏 64 固定，含品牌标、主题开关与管理入口；列表页 `240px 筛选栏 + 内容`（≥1180 为 208 + 32），≤900 时筛选栏折叠为顶部卡片的横向 chip，卡片列数随 `auto-fill` 自适应。
+- 访客站：`.site-container` 最大 1280；顶栏 64 吸顶并带毛玻璃底，含品牌标、主题开关与管理入口；首页顶部为 Hero（标题、搜索框、频道标签与站点统计），下方 `240px 筛选栏 + 内容`（≤1180 为 212 + 24），≤960 筛选栏改为两列网格并取消吸顶，≤640 单列，卡片列数随 `auto-fill` 自适应；页脚展示站点名与描述。
 - 后台：`.admin-shell` 左侧 240（折叠 72）+ 顶部 56；内容区最宽 1440 居中；`<900` 侧栏改为 `Drawer`，表格隐藏封面/标签/时间列并取消横向滚动。
 - 编辑页两栏：正文 1fr + 发布设置 300；详情页 `800px 正文 + 240px 目录` 居中，纯 HTML 公告单列居中（<1180 隐藏目录）。
 
