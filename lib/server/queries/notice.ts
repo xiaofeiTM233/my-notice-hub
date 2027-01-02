@@ -62,8 +62,9 @@ export async function listNotices(
   if (!filter) {
     return { items: [], total: 0, page: query.page, pageSize: query.pageSize }
   }
+  // 同一时间戳的公告很多，补上 _id 保证翻页顺序稳定，避免跨页重复或漏项。
   const sort: Record<string, 1 | -1> =
-    query.sort === 'oldest' ? { 'meta.timestamp': 1 } : { 'meta.timestamp': -1 }
+    query.sort === 'oldest' ? { 'meta.timestamp': 1, _id: 1 } : { 'meta.timestamp': -1, _id: 1 }
   // 列表不返回正文与互动数据，避免无意义的传输与内存占用。
   const projection = scope === 'public' ? { 'content.body': 0, extra: 0, interaction: 0 } : { interaction: 0 }
 
