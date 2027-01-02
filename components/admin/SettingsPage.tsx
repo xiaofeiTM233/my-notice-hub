@@ -120,6 +120,9 @@ function SettingsContent({
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [channelsOpen, setChannelsOpen] = useState(false)
+  const [channelDefaultDraft, setChannelDefaultDraft] = useState<ChannelVisibility>(
+    data.access.defaultChannelVisibility,
+  )
   const [channelDraft, setChannelDraft] = useState<Record<string, ChannelDraftValue>>({})
   const [savingChannels, setSavingChannels] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
@@ -170,41 +173,34 @@ function SettingsContent({
     }
   }
 
-  const updateDefaultVisibility = async (value: ChannelVisibility) => {
-    if (value === data.access.defaultChannelVisibility) return
-    try {
-      await apiFetch('/api/admin/settings', {
-        method: 'PATCH',
-        body: { access: { defaultChannelVisibility: value } },
-      })
-      message.success('默认可见范围已保存')
-      refresh()
-      refreshAccess()
-    } catch (saveError) {
-      message.error(saveError instanceof Error ? saveError.message : '保存失败')
-    }
-  }
-
   const openChannelsModal = () => {
     const next: Record<string, ChannelDraftValue> = {}
     for (const item of access.channels) {
       next[item.channel] = item.inherited ? 'default' : item.visibility
     }
+    setChannelDefaultDraft(data.access.defaultChannelVisibility)
     setChannelDraft(next)
     setChannelsOpen(true)
   }
 
   const saveChannels = async () => {
+    const defaultChanged = channelDefaultDraft !== data.access.defaultChannelVisibility
     const changed = access.channels.filter((item) => {
       const original: ChannelDraftValue = item.inherited ? 'default' : item.visibility
       return (channelDraft[item.channel] ?? 'default') !== original
     })
-    if (changed.length === 0) {
+    if (!defaultChanged && changed.length === 0) {
       setChannelsOpen(false)
       return
     }
     setSavingChannels(true)
     try {
+      if (defaultChanged) {
+        await apiFetch('/api/admin/settings', {
+          method: 'PATCH',
+          body: { access: { defaultChannelVisibility: channelDefaultDraft } },
+        })
+      }
       for (const item of changed) {
         const value = channelDraft[item.channel] ?? 'default'
         await apiFetch('/api/admin/access/channels', {
@@ -212,7 +208,7 @@ function SettingsContent({
           body: { channel: item.channel, visibility: value === 'default' ? null : value },
         })
       }
-      message.success('频道可见范围已保存')
+      message.success('可见范围已保存')
       refresh()
       refreshAccess()
       setChannelsOpen(false)
@@ -349,33 +345,18 @@ function SettingsContent({
             </div>
             <div className="setting-row">
               <div className="setting-main">
-                <div className="setting-label">默认可见范围</div>
-                <div className="setting-desc">未单独指定可见范围的频道沿用此设置</div>
-              </div>
-              <div className="setting-control">
-                <Segmented
-                  value={data.access.defaultChannelVisibility}
-                  onChange={(value) => updateDefaultVisibility(value as ChannelVisibility)}
-                  options={[
-                    { label: '公开', value: 'public' },
-                    { label: '受限', value: 'restricted' },
-                  ]}
-                />
-              </div>
-            </div>
-            <div className="setting-row">
-              <div className="setting-main">
                 <div className="setting-label">
                   <span>频道可见范围</span>
                   <Tooltip title="单独指定的可见范围优先于默认设置；设为「跟随默认」的频道随默认设置同步变更。">
                     <QuestionCircleOutlined className="setting-tip-icon" />
                   </Tooltip>
                 </div>
-                <div className="setting-desc">为指定频道单独设置可见范围，其余频道跟随默认</div>
+                <div className="setting-desc">默认范围与指定频道的单独范围</div>
               </div>
               <div className="setting-control">
                 <span className="setting-summary">
-                  {access.channels.length} 个频道 · {overriddenChannels} 个单独指定
+                  默认{CHANNEL_VISIBILITY_LABEL[data.access.defaultChannelVisibility]} ·{' '}
+                  {overriddenChannels} 个单独指定
                 </span>
                 <Button onClick={openChannelsModal}>管理</Button>
               </div>
@@ -608,14 +589,25 @@ function SettingsContent({
           destroyOnHidden
         >
           <div className="settings-modal-stack">
-            <p className="settings-hint">
-              单独指定的可见范围优先于默认设置；选择「跟随默认」的频道随默认设置同步变更。
-            </p>
-            {access.channels.length === 0 ? (
-              <p className="settings-hint">暂无频道</p>
-            ) : (
-              <div className="channel-modal-list">
-                {access.channels.map((item) => (
+            <div className="channel-modal-list">
+              <div className="channel-modal-row">
+                <div className="channel-info">
+                  <span className="channel-name">默认可见范围</span>
+                  <span className="channel-count">未单独指定的频道沿用此设置</span>
+                </div>
+                <Segmented
+                  value={channelDefaultDraft}
+                  onChange={(value) => setChannelDefaultDraft(value as ChannelVisibility)}
+                  options={[
+                    { label: '公开', value: 'public' },
+                    { label: '受限', value: 'restricted' },
+                  ]}
+                />
+              </div>
+              {access.channels.length === 0 ? (
+                <p className="settings-hint">暂无频道</p>
+              ) : (
+                access.channels.map((item) => (
                   <div className="channel-modal-row" key={item.channel}>
                     <div className="channel-info">
                       <span className="channel-name">{item.channel}</span>
@@ -630,16 +622,16 @@ function SettingsContent({
                       options={[
                         {
                           value: 'default',
-                          label: `跟随默认（${CHANNEL_VISIBILITY_LABEL[data.access.defaultChannelVisibility]}）`,
+                          label: `跟随默认（${CHANNEL_VISIBILITY_LABEL[channelDefaultDraft]}）`,
                         },
                         { value: 'public', label: '公开' },
                         { value: 'restricted', label: '受限' },
                       ]}
                     />
                   </div>
-                ))}
-              </div>
-            )}
+                ))
+              )}
+            </div>
           </div>
         </Modal>
       ) : null}
